@@ -56,6 +56,7 @@
     <div id="board"></div>
   </div>
   <div id="status" class="status"></div>
+  <div id="pile" class="pile" hidden></div>
   <div class="hand-area">
     <div id="actions" class="actions"></div>
     <div id="hand" class="hand"></div>
@@ -103,8 +104,11 @@
     <h3>Puntos de las fichas</h3>
     <div class="seg" id="segColors"></div>
     <div id="colorPreview" class="color-preview"></div>
-    <h3>Nombres de los rivales</h3>
+    <h3>Robar del montón</h3>
+    <div class="seg" id="segDraw"></div>
+    <h3>Nombres</h3>
     <div class="names">
+      <label>Tu nombre <small>(opcional; si lo dejas vacío pone «Tú»)</small><input id="nmMe" maxlength="12" autocomplete="off" enterkeyhint="done" placeholder="Tú"></label>
       <label>Uno contra uno<input id="nmR1" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
       <label>Enfrente <small>(tu pareja al jugar por parejas)</small><input id="nmP2" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
       <label>A tu derecha<input id="nmP1" maxlength="12" autocomplete="off" enterkeyhint="done"></label>

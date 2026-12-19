@@ -22,20 +22,21 @@ function cleanName(v, def) {
   const n = String(v || '').replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
   return n || def;
 }
+function myName() { return cleanName(settings.myName, ''); }
 function rivalName(k) { return cleanName((settings.names || {})[k], DEFAULT_NAMES[k]); }
 function withNames(text) { return text.replace(/\{(r1|p1|p2|p3)\}/g, (_, k) => rivalName(k)); }
 /* Aplica los nombres actuales también a la partida en curso */
 function applyNames() {
   if (!G) return;
   const keys = SEAT_KEYS[G.players.length];
-  G.players.forEach((p, i) => { if (keys[i]) p.name = rivalName(keys[i]); });
-  if (G.result && G.result.hands) G.result.hands.forEach((h, i) => { if (keys[i]) h.name = rivalName(keys[i]); });
+  G.players.forEach((p, i) => { p.name = keys[i] ? rivalName(keys[i]) : (myName() || 'Tú'); });
+  if (G.result && G.result.hands) G.result.hands.forEach((h, i) => { h.name = keys[i] ? rivalName(keys[i]) : (myName() || 'Tú'); });
   saveGame();
 }
 const SPEED_MS = { lenta: 2300, normal: 1500, rapida: 750 };
 const PIP_COLORS = { 1: '#1565c0', 2: '#2e7d32', 3: '#c62828', 4: '#6a1b9a', 5: '#e65100', 6: '#00838f' };
 
-const DEFAULT_SETTINGS = { speed: 'normal', sound: true, vibrate: true, colors: false, big: true,
+const DEFAULT_SETTINGS = { speed: 'normal', sound: true, vibrate: true, colors: false, big: true, pickDraw: true, myName: '',
                            target: 100, difficulty: 'normal', mode: 'uno' };
 let settings = load('domino.settings', DEFAULT_SETTINGS);
 settings = Object.assign({}, DEFAULT_SETTINGS, settings);
@@ -79,6 +80,7 @@ function injectDefs() {
   const d = document.createElement('div');
   d.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <linearGradient id="gIvory" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffef8"/><stop offset="1" stop-color="#eee4c8"/></linearGradient>
+    <linearGradient id="gBack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a5a34"/><stop offset="1" stop-color="#4a2a14"/></linearGradient>
     <radialGradient id="gPin"><stop offset="0" stop-color="#fbeeb5"/><stop offset="1" stop-color="#9a7726"/></radialGradient>
   </defs></svg>`;
   document.body.appendChild(d.firstChild);
@@ -137,7 +139,7 @@ function sortHand(h) { return h.sort((x, y) => (x[0] - y[0]) || (x[1] - y[1])); 
 
 /* Para frases como "puntos para ti" / "para Ana" / "para Nosotros" */
 function forName(t) {
-  if (!MODES[G.mode].teams && t === 0) return 'ti';
+  if (!MODES[G.mode].teams && t === 0) return myName() || 'ti';
   return teamName(t);
 }
 function teamName(t) {
@@ -150,7 +152,7 @@ function newGame(mode) {
   const base = m.players === 2 ? PLAYERS2 : PLAYERS4;
   G = {
     mode, target: settings.target, difficulty: settings.difficulty,
-    players: base.map((p, i) => ({ name: SEAT_KEYS[m.players][i] ? rivalName(SEAT_KEYS[m.players][i]) : p.name, color: p.color, human: i === 0, hand: [], team: m.teams ? i % 2 : i })),
+    players: base.map((p, i) => ({ name: SEAT_KEYS[m.players][i] ? rivalName(SEAT_KEYS[m.players][i]) : (myName() || p.name), color: p.color, human: i === 0, hand: [], team: m.teams ? i % 2 : i })),
     scores: new Array(m.teams ? 2 : m.players).fill(0),
     round: 0, nextStarter: null,
   };
@@ -165,6 +167,7 @@ function newRound() {
   shuffle(set);
   G.players.forEach((p) => { p.hand = sortHand(set.splice(0, 7)); });
   G.pozo = m.pozo ? set : [];
+  G.pozoPos = pilePositions(G.pozo.length);
   G.line = []; G.origin = 0; G.passes = 0; G.lastKey = null;
   G.passedOn = G.players.map(() => []);
   G.round++; G.phase = 'play'; G.result = null;
@@ -259,7 +262,7 @@ function aiTurn() {
   if (!G || G.phase !== 'play') return;
   const pi = G.turn, p = G.players[pi];
   let opts = allMoves(pi), drawn = 0;
-  while (!opts.length && G.pozo.length) { p.hand.push(G.pozo.pop()); drawn++; opts = allMoves(pi); }
+  while (!opts.length && G.pozo.length) { p.hand.push(pozoTake(Math.floor(Math.random() * G.pozo.length))); drawn++; opts = allMoves(pi); }
   if (drawn) {
     sndDraw();
     showBubble(pi, drawn === 1 ? 'Robó 1 ficha' : `Robó ${drawn} fichas`);
@@ -302,6 +305,79 @@ function chooseMove(pi, opts) {
     if (s > bestScore) { bestScore = s; best = mv; }
   }
   return best;
+}
+
+
+/* ================= MONTÓN (robar eligiendo ficha) =================
+   Las fichas del montón ya están barajadas desde el reparto: cada ficha boca abajo
+   es una ficha concreta. Al tocar una, te llevas justo esa (el azar es real). */
+function pilePositions(n) {
+  const slots = shuffle([...Array(n).keys()]);
+  const r = (a, b) => a + Math.random() * (b - a);
+  return slots.map((slot) => ({ slot, dx: r(-0.22, 0.22), dy: r(-0.16, 0.16), rot: r(-85, 85) }));
+}
+function ensurePilePos() {
+  if (!G.pozoPos || G.pozoPos.length !== G.pozo.length) G.pozoPos = pilePositions(G.pozo.length);
+}
+function pozoTake(idx) {
+  ensurePilePos();
+  const t = G.pozo.splice(idx, 1)[0];
+  G.pozoPos.splice(idx, 1);
+  return t;
+}
+function backSVG() {
+  return `<svg viewBox="0 0 100 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <rect x="2.5" y="2.5" width="95" height="195" rx="13" fill="url(#gBack)" stroke="#2a170a" stroke-width="3"/>
+    <rect x="14" y="14" width="72" height="172" rx="8" fill="none" stroke="rgba(255,220,160,.25)" stroke-width="3"/>
+    <circle cx="50" cy="100" r="7" fill="url(#gPin)"/></svg>`;
+}
+function humanMustPick() {
+  return settings.pickDraw && G && G.phase === 'play' && G.turn === 0 && !UI.busy && !humanCanPlay() && G.pozo.length > 0;
+}
+function renderPile() {
+  const pile = $('#pile');
+  if (!humanMustPick()) { pile.hidden = true; pile.innerHTML = ''; UI.lastDrawn = null; return; }
+  ensurePilePos();
+  // El montón ocupa la mesa y la zona de la mano (mientras roba no puede jugar ninguna ficha)
+  const wrap = $('#boardWrap'), game = $('#game');
+  const top = wrap.getBoundingClientRect().top - game.getBoundingClientRect().top;
+  pile.style.top = top + 'px';
+  const cw = game.clientWidth - 16, ch = game.clientHeight - top - 10;
+  const head = 64;
+  const total = Math.max(...G.pozoPos.map((p) => p.slot)) + 1;
+  const cols = Math.max(3, Math.min(6, Math.round(Math.sqrt(total * (cw / Math.max(1, ch - head))))));
+  const rows = Math.ceil(total / cols);
+  const cellW = cw / cols, cellH = (ch - head - 6) / rows;
+  const tw = Math.max(26, Math.min(52, Math.min(cellW, cellH) * 0.5));
+  const e = ends();
+  const need = e ? (e[0] === e[1] ? `un ${e[0]}` : `un ${e[0]} o un ${e[1]}`) : '';
+  const last = UI.lastDrawn;
+  let html = `<div class="pile-head">${last
+    ? `<span class="pile-last">${tileSVG(last[0], last[1], false)}</span><span>Te salió el ${tileName(last)}: no sirve.<br><small>Coge otra${need ? ` · necesitas ${need}` : ''}</small></span>`
+    : `<span>Elige una ficha del montón${need ? `<br><small>Necesitas ${need}</small>` : ''}</span>`}</div>`;
+  G.pozoPos.forEach((p, i) => {
+    const cx = (p.slot % cols + 0.5 + p.dx) * cellW;
+    const cy = head + (Math.floor(p.slot / cols) + 0.5 + p.dy) * cellH;
+    html += `<button class="pt" data-i="${i}" aria-label="Ficha boca abajo" style="left:${cx - tw / 2}px;top:${cy - tw}px;width:${tw}px;height:${tw * 2}px;transform:rotate(${p.rot}deg)">${backSVG()}</button>`;
+  });
+  pile.innerHTML = html;
+  pile.hidden = false;
+}
+function onPileTap(e) {
+  const b = e.target.closest('.pt'); if (!b || !humanMustPick()) return;
+  audio();
+  b.classList.add('picked');
+  UI.busy = true;
+  setTimeout(() => {
+    UI.busy = false;
+    const t = pozoTake(Number(b.dataset.i));
+    G.players[0].hand.push(t);
+    UI.freshKey = key(t);
+    UI.lastDrawn = humanCanPlay() ? null : t;
+    sndDraw(); vibrate(20);
+    saveGame(); render();
+    if (humanCanPlay()) flashStatus(`¡Te salió el ${tileName(t)}! Ya puedes jugar`);
+  }, 260);
 }
 
 /* ================= FIN DE MANO ================= */
@@ -515,7 +591,7 @@ function renderBoard() {
 function render() {
   if (!G || !$('#game').classList.contains('active')) return;
   // El tablero se dibuja al final: necesita saber cuánto espacio dejan la mano y los botones
-  renderScores(); renderOpponents(); renderStatus(); renderHand(); renderBoard();
+  renderScores(); renderOpponents(); renderStatus(); renderHand(); renderBoard(); renderPile();
 }
 
 function renderScores() {
@@ -573,7 +649,7 @@ function renderStatus() {
     if (UI.selected) txt = '¿Dónde la pones? Toca un ➕';
     else if (G.mustPlay) txt = `Te toca: pon el ${tileName(G.mustPlay)}`;
     else if (humanCanPlay()) txt = 'Te toca: elige una ficha';
-    else if (G.pozo.length) txt = 'No tienes ficha que sirva: roba';
+    else if (G.pozo.length) txt = settings.pickDraw ? 'No tienes ficha que sirva: elige una del montón' : 'No tienes ficha que sirva: roba';
     else txt = 'No tienes ficha que sirva: pasa';
   } else {
     txt = `Juega ${G.players[G.turn].name}…`;
@@ -591,7 +667,7 @@ function renderActions() {
       : `<button class="btn" data-act="summary">Resumen</button><button class="btn primary" data-act="next">Siguiente mano ▶</button>`;
   } else if (myTurn && !humanCanPlay()) {
     a.innerHTML = G.pozo.length
-      ? `<button class="btn primary" data-act="draw">Robar ficha</button>`
+      ? (settings.pickDraw ? '' : `<button class="btn primary" data-act="draw">Robar ficha</button>`)
       : `<button class="btn primary" data-act="pass">Paso</button>`;
   } else if (myTurn && UI.selected) {
     a.innerHTML = `<button class="btn" data-act="cancel">Cambiar de ficha</button>`;
@@ -662,7 +738,7 @@ function onActionTap(e) {
   const act = b.dataset.act;
   if (act === 'draw') {
     if (!G.pozo.length) return;
-    const t = G.pozo.pop();
+    const t = pozoTake(Math.floor(Math.random() * G.pozo.length));
     G.players[0].hand.push(t);
     UI.freshKey = key(t);
     sndDraw(); vibrate(20);
@@ -707,8 +783,13 @@ function openMenu() {
     <button class="btn big ghost" data-act="settings">Ajustes</button>
     <button class="btn big ghost" data-act="home">Ir al inicio</button>`,
   (a) => {
+    if (a === 'sound') {
+      settings.sound = !settings.sound; saveSettings(); if (settings.sound) sndClack();
+      const b = $('#dialog [data-act="sound"]');
+      if (b) b.textContent = settings.sound ? '🔊 Sonido: activado' : '🔇 Sonido: quitado';
+      return;
+    }
     closeDialog();
-    if (a === 'sound') { settings.sound = !settings.sound; saveSettings(); if (settings.sound) sndClack(); openMenu(); return; }
     if (a === 'new') confirmDialog('¿Empezar una partida nueva?<br><small>Se perderá la actual.</small>', 'Sí, nueva partida', () => { clearTimers(); show('setup'); });
     else if (a === 'help') show('help');
     else if (a === 'settings') show('settings');
@@ -815,6 +896,12 @@ function buildSettings() {
   seg($('#segSize'), [[false, 'Normal'], [true, 'Grande']], settings.big, (v) => { settings.big = v; saveSettings(); });
   seg($('#segColors'), [[false, 'Negros'], [true, 'De colores']], settings.colors, (v) => { settings.colors = v; saveSettings(); preview(); });
   preview();
+  const me = $('#nmMe');
+  me.value = myName();
+  me.oninput = () => { settings.myName = me.value; saveSettings(); applyNames(); };
+  me.onblur = () => { me.value = myName(); };
+  me.onkeydown = (e) => { if (e.key === 'Enter') me.blur(); };
+  seg($('#segDraw'), [[true, 'Eligiendo ficha'], [false, 'Con un botón']], settings.pickDraw, (v) => { settings.pickDraw = v; saveSettings(); });
   const inputs = { r1: '#nmR1', p1: '#nmP1', p2: '#nmP2', p3: '#nmP3' };
   Object.entries(inputs).forEach(([k, sel]) => {
     const el = $(sel);
@@ -858,6 +945,7 @@ function init() {
   $('#hand').addEventListener('click', onHandTap);
   $('#board').addEventListener('click', onBoardTap);
   $('#actions').addEventListener('click', onActionTap);
+  $('#pile').addEventListener('click', onPileTap);
   $('#overlay').addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (b && dialogHandler) dialogHandler(b.dataset.act);
