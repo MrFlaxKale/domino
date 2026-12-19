@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#155234">
+<meta name="description" content="Dominó sin publicidad, grande y tranquilo.">
+<title>Dominó</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- INICIO -->
+<section id="home" class="screen active">
+  <div class="home-inner">
+    <div class="logo" id="logoTile"></div>
+    <h1>Dominó</h1>
+    <p class="tagline">Sin anuncios. Grande y tranquilo.</p>
+    <button class="btn big primary" id="btnContinue" hidden>▶ Continuar partida</button>
+    <button class="btn big" id="btnNew">Nueva partida</button>
+    <button class="btn big ghost" id="btnHelpHome">¿Cómo se juega?</button>
+    <button class="btn big ghost" id="btnSettingsHome">Ajustes</button>
+  </div>
+</section>
+
+<!-- ELEGIR MODO -->
+<section id="setup" class="screen">
+  <header class="simple-head">
+    <button class="icon-btn" data-back="home" aria-label="Volver">‹</button>
+    <h2>Nueva partida</h2>
+  </header>
+  <div class="scroll">
+    <h3>¿Cómo quieres jugar?</h3>
+    <div id="modeList" class="mode-list"></div>
+    <h3>¿A cuántos puntos?</h3>
+    <div class="seg" id="segTarget"></div>
+    <h3>Nivel de los rivales</h3>
+    <div class="seg" id="segLevel"></div>
+    <button class="btn big primary" id="btnStart">¡Empezar!</button>
+  </div>
+</section>
+
+<!-- JUEGO -->
+<section id="game" class="screen">
+  <header class="topbar">
+    <div id="scoreBar" class="scorebar"></div>
+    <button class="icon-btn" id="btnMenu" aria-label="Menú">☰</button>
+  </header>
+  <div id="opponents" class="opponents"></div>
+  <div id="boardWrap" class="board-wrap">
+    <div id="board"></div>
+  </div>
+  <div id="status" class="status"></div>
+  <div class="hand-area">
+    <div id="actions" class="actions"></div>
+    <div id="hand" class="hand"></div>
+  </div>
+</section>
+
+<!-- AYUDA -->
+<section id="help" class="screen">
+  <header class="simple-head">
+    <button class="icon-btn" data-back="prev" aria-label="Volver">‹</button>
+    <h2>¿Cómo se juega?</h2>
+  </header>
+  <div class="scroll help">
+    <p><b>1.</b> Cuando sea tu turno, las fichas que <b>se pueden poner brillan</b> y suben un poco. Las que no sirven se ven apagadas.</p>
+    <p><b>2.</b> <b>Toca una ficha</b> para ponerla. Si cabe en los dos lados de la mesa, aparecen dos huecos que parpadean: toca el hueco donde la quieras poner.</p>
+    <p><b>3.</b> Si no tienes ninguna ficha que sirva, aparece un botón grande: <b>«Robar»</b> (coges una ficha del montón) o <b>«Paso»</b> si no se puede robar.</p>
+    <p><b>4.</b> Gana la mano quien se quede antes sin fichas. Se lleva los puntos de las fichas que les quedan a los rivales.</p>
+    <p><b>5.</b> Si nadie puede jugar, la mano está <b>cerrada (tranque)</b>: gana quien tenga menos puntos en la mano.</p>
+    <p><b>6.</b> La partida la gana quien llegue antes a los puntos elegidos (por ejemplo, 100).</p>
+    <h3>Modos de juego</h3>
+    <p><b>Uno contra uno:</b> tú contra Ana. Si no tienes ficha, robas del montón.</p>
+    <p><b>Uno contra uno sin robar:</b> igual, pero si no tienes ficha, pasas.</p>
+    <p><b>Por parejas:</b> tú y Carmen (enfrente) contra Pepe y Luis. Los puntos son de la pareja.</p>
+    <p><b>Cuatro jugadores:</b> todos contra todos.</p>
+    <p class="muted">La partida se guarda sola. Si cierras la app, al volver toca «Continuar partida».</p>
+  </div>
+</section>
+
+<!-- AJUSTES -->
+<section id="settings" class="screen">
+  <header class="simple-head">
+    <button class="icon-btn" data-back="prev" aria-label="Volver">‹</button>
+    <h2>Ajustes</h2>
+  </header>
+  <div class="scroll">
+    <h3>Velocidad de los rivales</h3>
+    <div class="seg" id="segSpeed"></div>
+    <h3>Sonido</h3>
+    <div class="seg" id="segSound"></div>
+    <h3>Vibración</h3>
+    <div class="seg" id="segVibrate"></div>
+    <h3>Tamaño de tus fichas</h3>
+    <div class="seg" id="segSize"></div>
+    <h3>Puntos de las fichas</h3>
+    <div class="seg" id="segColors"></div>
+    <div id="colorPreview" class="color-preview"></div>
+  </div>
+</section>
+
+<!-- CAPA PARA VENTANAS -->
+<div id="overlay" class="overlay" hidden>
+  <div id="dialog" class="dialog"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
