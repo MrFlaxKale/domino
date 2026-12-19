@@ -696,12 +696,13 @@ function humanCanPlay() { return allMoves(0).length > 0; }
 
 function renderStatus() {
   const st = $('#status');
-  let txt = '', mine = false;
+  let txt = '', txt2 = '', mine = false;
   if (G.phase !== 'play') {
     const r = G.result;
     if (UI.reviewing && r) {
-      txt = r.tie ? 'Así quedó la mesa (empate)'
-                  : `Así quedó la mesa · +${r.points} para ${forName(r.winTeam)}`;
+      txt = 'Así quedó la mesa';
+      txt2 = r.tie ? 'Empate: nadie suma puntos'
+                   : `+${r.points} ${r.points === 1 ? 'punto' : 'puntos'} para ${forName(r.winTeam)}`;
     } else txt = r && r.tie ? 'Mano cerrada' : (r && r.winner === 0 ? '¡Ganaste la mano!' : 'Fin de la mano');
   } else if (G.turn === 0) {
     mine = true;
@@ -714,6 +715,13 @@ function renderStatus() {
     txt = `Juega ${G.players[G.turn].name}…`;
   }
   st.textContent = txt;
+  if (txt2) {
+    const sub = document.createElement('span');
+    sub.className = 'status-sub';
+    sub.textContent = txt2;
+    st.appendChild(sub);
+  }
+  st.classList.toggle('two', !!txt2);
   st.classList.toggle('mine', mine);
 }
 
