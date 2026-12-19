@@ -36,7 +36,7 @@ function applyNames() {
 const SPEED_MS = { lenta: 2300, normal: 1500, rapida: 750 };
 const PIP_COLORS = { 1: '#1565c0', 2: '#2e7d32', 3: '#c62828', 4: '#6a1b9a', 5: '#e65100', 6: '#00838f' };
 
-const DEFAULT_SETTINGS = { speed: 'normal', sound: true, vibrate: true, colors: false, big: true, myName: '',
+const DEFAULT_SETTINGS = { speed: 'normal', sound: true, colors: false, big: true, myName: '',
                            target: 100, difficulty: 'normal', mode: 'uno' };
 let settings = load('domino.settings', DEFAULT_SETTINGS);
 settings = Object.assign({}, DEFAULT_SETTINGS, settings);
@@ -86,7 +86,7 @@ function injectDefs() {
   document.body.appendChild(d.firstChild);
 }
 
-/* ================= SONIDO Y VIBRACIÓN ================= */
+/* ================= SONIDO ================= */
 let AC = null;
 function audio() {
   if (!settings.sound) return null;
@@ -127,7 +127,6 @@ const sndWin = () => sndNotes([523, 659, 784, 1047], 0.14, 0.45, 0.18, 'triangle
 const sndLose = () => sndNotes([440, 392, 349], 0.18, 0.4, 0.12, 'triangle');
 const sndDraw = () => sndNotes([330], 0, 0.12, 0.12, 'square');
 const sndNope = () => sndNotes([247, 196], 0.09, 0.16, 0.16, 'triangle');
-function vibrate(ms) { if (settings.vibrate && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
 
 /* ================= REGLAS ================= */
 const key = (t) => `${t[0]}-${t[1]}`;
@@ -224,7 +223,7 @@ function place(pi, tile, side) {
   else { const e = G.line[G.line.length - 1][1]; G.line.push(a === e ? [a, b] : [b, a]); }
   G.lastKey = key(tile); UI.animKey = key(tile);
   G.mustPlay = null; G.passes = 0; UI.selected = null;
-  sndClack(); vibrate(45);
+  sndClack();
   if (!p.hand.length) { endRound('domino', pi); return; }
   nextTurn();
 }
@@ -434,7 +433,7 @@ function onPileTap(e) {
     G.players[0].hand.push(t);
     UI.freshKey = key(t);
     UI.lastDrawn = humanCanPlay() ? null : t;
-    sndDraw(); vibrate(40);
+    sndDraw();
     saveGame(); render();
     if (humanCanPlay()) flashStatus(`¡Te salió el ${tileName(t)}! Ya puedes jugar`);
   }, 260);
@@ -799,7 +798,7 @@ function onHandTap(e) {
   const t = G.players[0].hand.find((h) => key(h) === btn.dataset.key);
   const sides = movesFor(t);
   if (!sides.length) {
-    shake(btn); sndNope(); vibrate([70, 60, 70]);
+    shake(btn); sndNope();
     flashStatus(G.mustPlay ? `Primero hay que poner el ${tileName(G.mustPlay)}` : 'Esa ficha no sirve ahora');
     return;
   }
@@ -814,7 +813,6 @@ function onHandTap(e) {
     return;
   }
   UI.selected = { key: key(t), tile: t, sides };
-  vibrate(35);
   render();
 }
 function onBoardTap(e) {
@@ -968,7 +966,6 @@ function buildSetup() {
 function buildSettings() {
   seg($('#segSpeed'), [['lenta', 'Lenta'], ['normal', 'Normal'], ['rapida', 'Rápida']], settings.speed, (v) => { settings.speed = v; saveSettings(); });
   seg($('#segSound'), [[true, 'Sí'], [false, 'No']], settings.sound, (v) => { settings.sound = v; saveSettings(); if (v) sndClack(); });
-  seg($('#segVibrate'), [[true, 'Sí'], [false, 'No']], settings.vibrate, (v) => { settings.vibrate = v; saveSettings(); vibrate(300); });
   const preview = () => { $('#colorPreview').innerHTML = [[1, 2], [3, 4], [5, 6]].map(([a, b]) => tileSVG(a, b, true)).join(''); };
   seg($('#segSize'), [[false, 'Normal'], [true, 'Grande']], settings.big, (v) => { settings.big = v; saveSettings(); });
   seg($('#segColors'), [[false, 'Negros'], [true, 'De colores']], settings.colors, (v) => { settings.colors = v; saveSettings(); preview(); });

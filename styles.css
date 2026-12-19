@@ -124,11 +124,12 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .actions:empty{display:none}
 .actions .btn{width:auto;min-width:220px;font-size:26px;padding:14px 26px;animation:pop .3s ease-out}
 .hand{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding-top:12px;min-height:110px}
-.ht{position:relative;border:none;padding:0;background:none;border-radius:12%;transition:transform .2s, opacity .2s, filter .2s}
+.ht{position:relative;border:none;padding:0;background:none;border-radius:12%;transition:transform .2s, opacity .2s}
 .ht svg{width:100%;height:100%;display:block;filter:drop-shadow(2px 4px 3px rgba(0,0,0,.5))}
 .hand.myturn .ht.ok{transform:translateY(-10px)}
 .hand.myturn .ht.ok svg{filter:drop-shadow(0 0 6px var(--gold)) drop-shadow(2px 4px 3px rgba(0,0,0,.5))}
-.hand.myturn .ht.no{opacity:.42;filter:grayscale(.4)}
+.hand.myturn .ht.no{opacity:.42}
+.hand.myturn .ht.no svg{filter:grayscale(.4) drop-shadow(2px 4px 3px rgba(0,0,0,.5))}
 .ht.sel{transform:translateY(-22px) scale(1.06) !important}
 .ht.sel::after{content:"";position:absolute;inset:-5px;border:4px solid var(--gold);border-radius:14%}
 .ht.fresh{animation:fresh .6s ease-out}
@@ -215,7 +216,7 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
   text-align:center;padding:0 10px;font-size:18px;font-weight:800;color:var(--gold);line-height:1.15}
 .pt{position:absolute;border:none;padding:0;background:none;transition:transform .15s}
 .pt svg{width:100%;height:100%;display:block;filter:drop-shadow(2px 3px 2px rgba(0,0,0,.5))}
-.pt:active{filter:brightness(1.25)}
+.pt:active svg{filter:brightness(1.25) drop-shadow(2px 3px 2px rgba(0,0,0,.5))}
 .pt.picked{transition:transform .25s, opacity .25s;transform:scale(1.4) !important;opacity:0}
 
 .pile{top:0;left:8px;right:8px;bottom:10px;inset:auto 8px 10px 8px}
