@@ -104,15 +104,27 @@
     <h3>Puntos de las fichas</h3>
     <div class="seg" id="segColors"></div>
     <div id="colorPreview" class="color-preview"></div>
-    <h3>Robar del montón</h3>
-    <div class="seg" id="segDraw"></div>
     <h3>Nombres</h3>
-    <div class="names">
-      <label>Tu nombre <small>(opcional; si lo dejas vacío pone «Tú»)</small><input id="nmMe" maxlength="12" autocomplete="off" enterkeyhint="done" placeholder="Tú"></label>
-      <label>Uno contra uno<input id="nmR1" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
-      <label>Enfrente <small>(tu pareja al jugar por parejas)</small><input id="nmP2" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
-      <label>A tu derecha<input id="nmP1" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
-      <label>A tu izquierda<input id="nmP3" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
+    <div class="names-group">
+      <h4>Tu nombre</h4>
+      <div class="names">
+        <label><small>Opcional. Si lo dejas vacío, pone «Tú».</small><input id="nmMe" maxlength="12" autocomplete="off" enterkeyhint="done" placeholder="Tú"></label>
+      </div>
+    </div>
+    <div class="names-group">
+      <h4>Uno contra uno</h4>
+      <div class="names">
+        <label>Tu rival<input id="nmR1" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
+      </div>
+    </div>
+    <div class="names-group">
+      <h4>Por parejas</h4>
+      <div class="names">
+        <label>Enfrente: tu compañero de juego<input id="nmP2" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
+        <label>A tu derecha<input id="nmP1" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
+        <label>A tu izquierda<input id="nmP3" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
+      </div>
+      <p class="names-note">Estos tres nombres también se usan en «Cuatro jugadores».</p>
     </div>
     <button class="btn ghost" id="btnResetNames">Volver a los nombres de siempre</button>
   </div>

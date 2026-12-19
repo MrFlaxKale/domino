@@ -239,3 +239,8 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 /* Solo se anima al aparecer; al redibujar la pantalla no vuelve a "saltar" */
 .bubble{animation:none}
 .bubble.anim{animation:bubblePop .25s ease-out}
+
+/* Nombres en bloques */
+.names-group{background:rgba(0,0,0,.16);border-radius:16px;padding:12px 14px 14px;margin-bottom:12px}
+.names-group h4{margin:0 0 10px;font-size:21px;color:#fff}
+.names-note{margin:10px 0 0;font-size:16px;color:var(--muted)}

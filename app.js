@@ -36,7 +36,7 @@ function applyNames() {
 const SPEED_MS = { lenta: 2300, normal: 1500, rapida: 750 };
 const PIP_COLORS = { 1: '#1565c0', 2: '#2e7d32', 3: '#c62828', 4: '#6a1b9a', 5: '#e65100', 6: '#00838f' };
 
-const DEFAULT_SETTINGS = { speed: 'normal', sound: true, vibrate: true, colors: false, big: true, pickDraw: true, myName: '',
+const DEFAULT_SETTINGS = { speed: 'normal', sound: true, vibrate: true, colors: false, big: true, myName: '',
                            target: 100, difficulty: 'normal', mode: 'uno' };
 let settings = load('domino.settings', DEFAULT_SETTINGS);
 settings = Object.assign({}, DEFAULT_SETTINGS, settings);
@@ -396,7 +396,7 @@ function backSVG() {
     <rect x="2.5" y="2.5" width="95" height="195" rx="13" fill="url(#gBack)" stroke="#5b4a36" stroke-width="3"/></svg>`;
 }
 function humanMustPick() {
-  return settings.pickDraw && G && G.phase === 'play' && G.turn === 0 && !UI.busy && !humanCanPlay() && G.pozo.length > 0;
+  return G && G.phase === 'play' && G.turn === 0 && !UI.busy && !humanCanPlay() && G.pozo.length > 0;
 }
 function renderPile() {
   const pile = $('#pile');
@@ -708,7 +708,7 @@ function renderStatus() {
     if (UI.selected) txt = '¿Dónde la pones? Toca un ➕';
     else if (G.mustPlay) txt = `Te toca: pon el ${tileName(G.mustPlay)}`;
     else if (humanCanPlay()) txt = 'Te toca: elige una ficha';
-    else if (G.pozo.length) txt = settings.pickDraw ? 'No tienes ficha que sirva: elige una del montón' : 'No tienes ficha que sirva: roba';
+    else if (G.pozo.length) txt = 'No tienes ficha que sirva: elige una del montón';
     else txt = 'No tienes ficha que sirva: pasa';
   } else {
     txt = `Juega ${G.players[G.turn].name}…`;
@@ -726,7 +726,7 @@ function renderActions() {
       : `<button class="btn" data-act="summary">Resumen</button><button class="btn primary" data-act="next">Siguiente mano ▶</button>`;
   } else if (myTurn && !humanCanPlay()) {
     a.innerHTML = G.pozo.length
-      ? (settings.pickDraw ? '' : `<button class="btn primary" data-act="draw">Robar ficha</button>`)
+      ? ''
       : `<button class="btn primary" data-act="pass">Paso</button>`;
   } else if (myTurn && UI.selected) {
     a.innerHTML = `<button class="btn" data-act="cancel">Cambiar de ficha</button>`;
@@ -795,14 +795,7 @@ function onActionTap(e) {
   const b = e.target.closest('[data-act]'); if (!b || !G) return;
   audio();
   const act = b.dataset.act;
-  if (act === 'draw') {
-    if (!G.pozo.length) return;
-    const t = pozoTake(Math.floor(Math.random() * G.pozo.length));
-    G.players[0].hand.push(t);
-    UI.freshKey = key(t);
-    sndDraw(); vibrate(20);
-    saveGame(); render();
-  } else if (act === 'pass') {
+  if (act === 'pass') {
     doPass(0);
   } else if (act === 'cancel') {
     UI.selected = null; render();
@@ -836,18 +829,11 @@ function confirmDialog(text, yes, onYes) {
 function openMenu() {
   openDialog(`<h2>Menú</h2>
     <button class="btn big primary" data-act="resume">Seguir jugando</button>
-    <button class="btn big ghost" data-act="sound">${settings.sound ? '🔊 Sonido: activado' : '🔇 Sonido: quitado'}</button>
     <button class="btn big ghost" data-act="new">Nueva partida</button>
     <button class="btn big ghost" data-act="help">¿Cómo se juega?</button>
     <button class="btn big ghost" data-act="settings">Ajustes</button>
     <button class="btn big ghost" data-act="home">Ir al inicio</button>`,
   (a) => {
-    if (a === 'sound') {
-      settings.sound = !settings.sound; saveSettings(); if (settings.sound) sndClack();
-      const b = $('#dialog [data-act="sound"]');
-      if (b) b.textContent = settings.sound ? '🔊 Sonido: activado' : '🔇 Sonido: quitado';
-      return;
-    }
     closeDialog();
     if (a === 'new') confirmDialog('¿Empezar una partida nueva?<br><small>Se perderá la actual.</small>', 'Sí, nueva partida', () => { clearTimers(); show('setup'); });
     else if (a === 'help') show('help');
@@ -863,6 +849,7 @@ function show(id) {
   if (cur && (id === 'help' || id === 'settings')) prevScreen = cur.id;
   $$('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
   if (id === 'home') refreshHome();
+  const sc = $('#' + id + ' .scroll'); if (sc) sc.scrollTop = 0;
   if (id === 'setup') buildSetup();
   if (id === 'settings') buildSettings();
   if (id === 'help') fillHelpNames();
@@ -960,7 +947,6 @@ function buildSettings() {
   me.oninput = () => { settings.myName = me.value; saveSettings(); applyNames(); };
   me.onblur = () => { me.value = myName(); };
   me.onkeydown = (e) => { if (e.key === 'Enter') me.blur(); };
-  seg($('#segDraw'), [[true, 'Eligiendo ficha'], [false, 'Con un botón']], settings.pickDraw, (v) => { settings.pickDraw = v; saveSettings(); });
   const inputs = { r1: '#nmR1', p1: '#nmP1', p2: '#nmP2', p3: '#nmP3' };
   Object.entries(inputs).forEach(([k, sel]) => {
     const el = $(sel);
