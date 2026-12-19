@@ -7,14 +7,31 @@ const $$ = (s) => Array.from(document.querySelectorAll(s));
 
 /* ================= CONFIGURACIÓN ================= */
 const MODES = {
-  uno:     { name: 'Uno contra uno',           desc: 'Tú contra Ana. Si no tienes ficha, robas del montón.', icon: '👥', players: 2, pozo: true,  teams: false },
-  unoSin:  { name: 'Uno contra uno sin robar', desc: 'Tú contra Ana. Si no tienes ficha, pasas.',            icon: '✋', players: 2, pozo: false, teams: false },
-  parejas: { name: 'Por parejas',              desc: 'Tú y Carmen contra Pepe y Luis.',                       icon: '🤝', players: 4, pozo: false, teams: true },
+  uno:     { name: 'Uno contra uno',           desc: 'Tú contra {r1}. Si no tienes ficha, robas del montón.', icon: '👥', players: 2, pozo: true,  teams: false },
+  unoSin:  { name: 'Uno contra uno sin robar', desc: 'Tú contra {r1}. Si no tienes ficha, pasas.',            icon: '✋', players: 2, pozo: false, teams: false },
+  parejas: { name: 'Por parejas',              desc: 'Tú y {p2} contra {p1} y {p3}.',                       icon: '🤝', players: 4, pozo: false, teams: true },
   todos:   { name: 'Cuatro jugadores',         desc: 'Todos contra todos, cada uno para sí.',                 icon: '🎲', players: 4, pozo: false, teams: false },
 };
 const PLAYERS2 = [{ name: 'Tú', color: '#2fae6b' }, { name: 'Ana', color: '#e2574c' }];
 const PLAYERS4 = [{ name: 'Tú', color: '#2fae6b' }, { name: 'Pepe', color: '#8e5bd6' },
                   { name: 'Carmen', color: '#2f8fe6' }, { name: 'Luis', color: '#f08a24' }];
+/* Nombres de los rivales (se pueden cambiar en Ajustes) */
+const DEFAULT_NAMES = { r1: 'Ana', p1: 'Pepe', p2: 'Carmen', p3: 'Luis' };
+const SEAT_KEYS = { 2: [null, 'r1'], 4: [null, 'p1', 'p2', 'p3'] };
+function cleanName(v, def) {
+  const n = String(v || '').replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+  return n || def;
+}
+function rivalName(k) { return cleanName((settings.names || {})[k], DEFAULT_NAMES[k]); }
+function withNames(text) { return text.replace(/\{(r1|p1|p2|p3)\}/g, (_, k) => rivalName(k)); }
+/* Aplica los nombres actuales también a la partida en curso */
+function applyNames() {
+  if (!G) return;
+  const keys = SEAT_KEYS[G.players.length];
+  G.players.forEach((p, i) => { if (keys[i]) p.name = rivalName(keys[i]); });
+  if (G.result && G.result.hands) G.result.hands.forEach((h, i) => { if (keys[i]) h.name = rivalName(keys[i]); });
+  saveGame();
+}
 const SPEED_MS = { lenta: 2300, normal: 1500, rapida: 750 };
 const PIP_COLORS = { 1: '#1565c0', 2: '#2e7d32', 3: '#c62828', 4: '#6a1b9a', 5: '#e65100', 6: '#00838f' };
 
@@ -133,7 +150,7 @@ function newGame(mode) {
   const base = m.players === 2 ? PLAYERS2 : PLAYERS4;
   G = {
     mode, target: settings.target, difficulty: settings.difficulty,
-    players: base.map((p, i) => ({ name: p.name, color: p.color, human: i === 0, hand: [], team: m.teams ? i % 2 : i })),
+    players: base.map((p, i) => ({ name: SEAT_KEYS[m.players][i] ? rivalName(SEAT_KEYS[m.players][i]) : p.name, color: p.color, human: i === 0, hand: [], team: m.teams ? i % 2 : i })),
     scores: new Array(m.teams ? 2 : m.players).fill(0),
     round: 0, nextStarter: null,
   };
@@ -706,6 +723,7 @@ function show(id) {
   if (id === 'home') refreshHome();
   if (id === 'setup') buildSetup();
   if (id === 'settings') buildSettings();
+  if (id === 'help') fillHelpNames();
   if (id === 'game') {
     requestWakeLock();
     if (G && G.phase === 'play') { render(); schedule(); }
@@ -777,7 +795,7 @@ function seg(el, options, current, onChange) {
 }
 function buildSetup() {
   $('#modeList').innerHTML = Object.entries(MODES).map(([k, m]) =>
-    `<button class="mode${k === settings.mode ? ' sel' : ''}" data-mode="${k}"><span class="mi">${m.icon}</span><span><b>${m.name}</b><span>${m.desc}</span></span></button>`
+    `<button class="mode${k === settings.mode ? ' sel' : ''}" data-mode="${k}"><span class="mi">${m.icon}</span><span><b>${m.name}</b><span>${withNames(m.desc)}</span></span></button>`
   ).join('');
   $('#modeList').onclick = (e) => {
     const b = e.target.closest('.mode'); if (!b) return;
@@ -795,7 +813,21 @@ function buildSettings() {
   seg($('#segSize'), [[false, 'Normal'], [true, 'Grande']], settings.big, (v) => { settings.big = v; saveSettings(); });
   seg($('#segColors'), [[false, 'Negros'], [true, 'De colores']], settings.colors, (v) => { settings.colors = v; saveSettings(); preview(); });
   preview();
+  const inputs = { r1: '#nmR1', p1: '#nmP1', p2: '#nmP2', p3: '#nmP3' };
+  Object.entries(inputs).forEach(([k, sel]) => {
+    const el = $(sel);
+    el.value = rivalName(k);
+    el.placeholder = DEFAULT_NAMES[k];
+    el.oninput = () => { settings.names = Object.assign({}, settings.names, { [k]: el.value }); saveSettings(); applyNames(); };
+    el.onblur = () => { el.value = rivalName(k); };
+    el.onkeydown = (e) => { if (e.key === 'Enter') el.blur(); };
+  });
+  $('#btnResetNames').onclick = () => {
+    settings.names = Object.assign({}, DEFAULT_NAMES); saveSettings(); applyNames();
+    Object.entries(inputs).forEach(([k, sel]) => { $(sel).value = rivalName(k); });
+  };
 }
+function fillHelpNames() { $$('[data-name]').forEach((el) => { el.textContent = rivalName(el.dataset.name); }); }
 
 /* ---------- pantalla siempre encendida mientras se juega ---------- */
 let wakeLock = null;

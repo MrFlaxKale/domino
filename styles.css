@@ -194,3 +194,12 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
   .opp.wide{gap:8px;padding:6px 10px}
   .opp{min-width:0}
 }
+
+/* nombres de los rivales */
+.names{display:flex;flex-direction:column;gap:12px}
+.names label{display:flex;flex-direction:column;gap:6px;font-size:19px;color:var(--muted)}
+.names small{font-size:15px}
+.names input{font:inherit;font-size:24px;font-weight:700;padding:12px 14px;border-radius:14px;border:3px solid transparent;
+  background:#fbf7ea;color:#2a1c10;-webkit-user-select:text;user-select:text;outline:none}
+.names input:focus{border-color:var(--gold)}
+#btnResetNames{margin-top:16px;font-size:20px}

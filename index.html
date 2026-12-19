@@ -75,9 +75,10 @@
     <p><b>5.</b> Si nadie puede jugar, la mano está <b>cerrada (tranque)</b>: gana quien tenga menos puntos en la mano.</p>
     <p><b>6.</b> La partida la gana quien llegue antes a los puntos elegidos (por ejemplo, 100).</p>
     <h3>Modos de juego</h3>
-    <p><b>Uno contra uno:</b> tú contra Ana. Si no tienes ficha, robas del montón.</p>
+    <p><b>Uno contra uno:</b> tú contra <span data-name="r1">Ana</span>. Si no tienes ficha, robas del montón.</p>
     <p><b>Uno contra uno sin robar:</b> igual, pero si no tienes ficha, pasas.</p>
-    <p><b>Por parejas:</b> tú y Carmen (enfrente) contra Pepe y Luis. Los puntos son de la pareja.</p>
+    <p><b>Por parejas:</b> tú y <span data-name="p2">Carmen</span> (enfrente) contra <span data-name="p1">Pepe</span> y <span data-name="p3">Luis</span>. Los puntos son de la pareja.</p>
+    <p class="muted">Los nombres de los rivales se pueden cambiar en Ajustes.</p>
     <p><b>Cuatro jugadores:</b> todos contra todos.</p>
     <p class="muted">La partida se guarda sola. Si cierras la app, al volver toca «Continuar partida».</p>
   </div>
@@ -101,6 +102,14 @@
     <h3>Puntos de las fichas</h3>
     <div class="seg" id="segColors"></div>
     <div id="colorPreview" class="color-preview"></div>
+    <h3>Nombres de los rivales</h3>
+    <div class="names">
+      <label>Uno contra uno<input id="nmR1" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
+      <label>Enfrente <small>(tu pareja al jugar por parejas)</small><input id="nmP2" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
+      <label>A tu derecha<input id="nmP1" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
+      <label>A tu izquierda<input id="nmP3" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
+    </div>
+    <button class="btn ghost" id="btnResetNames">Volver a los nombres de siempre</button>
   </div>
 </section>
 
