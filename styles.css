@@ -224,3 +224,6 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .pile-last{flex:none;width:62px;height:31px}
 .pile-last svg{width:100%;height:100%;display:block}
 .pile{background:rgba(12,48,30,.95)}
+
+/* reverso blanco de las fichas (rival y montón) */
+.backs i{background:linear-gradient(135deg,#fffef9,#e3d8bb);border:1px solid #5b4a36}

@@ -80,7 +80,7 @@ function injectDefs() {
   const d = document.createElement('div');
   d.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <linearGradient id="gIvory" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffef8"/><stop offset="1" stop-color="#eee4c8"/></linearGradient>
-    <linearGradient id="gBack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a5a34"/><stop offset="1" stop-color="#4a2a14"/></linearGradient>
+    <linearGradient id="gBack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffef9"/><stop offset="1" stop-color="#e6dcc0"/></linearGradient>
     <radialGradient id="gPin"><stop offset="0" stop-color="#fbeeb5"/><stop offset="1" stop-color="#9a7726"/></radialGradient>
   </defs></svg>`;
   document.body.appendChild(d.firstChild);
@@ -168,6 +168,7 @@ function newRound() {
   G.players.forEach((p) => { p.hand = sortHand(set.splice(0, 7)); });
   G.pozo = m.pozo ? set : [];
   G.pozoPos = pilePositions(G.pozo.length);
+  G.pileAll = G.pozoPos.map((p) => Object.assign({}, p));
   G.line = []; G.origin = 0; G.passes = 0; G.lastKey = null;
   G.passedOn = G.players.map(() => []);
   G.round++; G.phase = 'play'; G.result = null;
@@ -312,12 +313,77 @@ function chooseMove(pi, opts) {
    Las fichas del montón ya están barajadas desde el reparto: cada ficha boca abajo
    es una ficha concreta. Al tocar una, te llevas justo esa (el azar es real). */
 function pilePositions(n) {
-  const slots = shuffle([...Array(n).keys()]);
-  const r = (a, b) => a + Math.random() * (b - a);
-  return slots.map((slot) => ({ slot, dx: r(-0.22, 0.22), dy: r(-0.16, 0.16), rot: r(-85, 85) }));
+  // Cada ficha guarda una "semilla": su sitio se calcula siempre igual, sin depender de las demás que se roben
+  return [...Array(n).keys()].map((id) => ({ id, seed: Math.floor(Math.random() * 2147483647), rot: -85 + Math.random() * 170 }));
 }
 function ensurePilePos() {
-  if (!G.pozoPos || G.pozoPos.length !== G.pozo.length) G.pozoPos = pilePositions(G.pozo.length);
+  if (!G.pozoPos || G.pozoPos.length !== G.pozo.length || G.pozoPos.some((p) => p.id == null)) {
+    G.pozoPos = pilePositions(G.pozo.length);
+    G.pileAll = null;
+  }
+  if (!G.pileAll) G.pileAll = G.pozoPos.map((p) => Object.assign({}, p));
+}
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function rectCorners(cx, cy, w, h, deg) {
+  const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), hw = w / 2, hh = h / 2;
+  return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]);
+}
+/* ¿Se tocan dos rectángulos girados? (teorema del eje separador) */
+function rectsOverlap(A, B) {
+  for (const P of [A, B]) {
+    for (let i = 0; i < 4; i++) {
+      const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % 4];
+      const ax = y1 - y2, ay = x2 - x1;
+      let minA = Infinity, maxA = -Infinity, minB = Infinity, maxB = -Infinity;
+      for (const [x, y] of A) { const p = x * ax + y * ay; if (p < minA) minA = p; if (p > maxA) maxA = p; }
+      for (const [x, y] of B) { const p = x * ax + y * ay; if (p < minB) minB = p; if (p > maxB) maxB = p; }
+      if (maxA < minB || maxB < minA) return false;
+    }
+  }
+  return true;
+}
+let pileCache = null;
+/* Coloca TODAS las fichas originales del montón sin que se toquen (las robadas simplemente no se dibujan,
+   así las que quedan nunca cambian de sitio) */
+function pileLayout(W, H) {
+  const all = G.pileAll;
+  const ck = [G.round, Math.round(W), Math.round(H), all.length, all[0] && all[0].seed].join('|');
+  if (pileCache && pileCache.k === ck) return pileCache.v;
+  let tw = Math.max(24, Math.min(52, Math.sqrt(0.31 * W * H / (2 * all.length))));
+  const gap = 5;
+  for (let tries = 0; tries < 8; tries++, tw *= 0.92) {
+    const placed = [], pos = {};
+    let ok = true;
+    for (const p of all) {
+      const rand = seededRandom(p.seed);
+      let rot = p.rot, spot = null, cx = 0, cy = 0;
+      for (let k = 0; k < 400; k++) {
+        if (k === 200) rot = rot > 0 ? rot - 90 : rot + 90;   // probar también la otra orientación
+        const r = rot * Math.PI / 180, ac = Math.abs(Math.cos(r)), as = Math.abs(Math.sin(r));
+        const hx = (tw * ac + 2 * tw * as) / 2, hy = (tw * as + 2 * tw * ac) / 2;
+        cx = hx + 4 + rand() * Math.max(0, W - 2 * hx - 8);
+        cy = hy + 4 + rand() * Math.max(0, H - 2 * hy - 8);
+        const C = rectCorners(cx, cy, tw + gap * 2, 2 * tw + gap * 2, rot);
+        if (!placed.some((Q) => rectsOverlap(C, Q))) { placed.push(C); spot = { cx, cy, rot }; break; }
+      }
+      if (!spot) { ok = false; break; }
+      pos[p.id] = spot;
+    }
+    if (ok || tries === 7) {
+      if (!ok) all.forEach((p, i) => { if (!pos[p.id]) pos[p.id] = { cx: W / 2, cy: H / 2, rot: p.rot }; });
+      pileCache = { k: ck, v: { tw, pos } };
+      return pileCache.v;
+    }
+  }
 }
 function pozoTake(idx) {
   ensurePilePos();
@@ -327,8 +393,8 @@ function pozoTake(idx) {
 }
 function backSVG() {
   return `<svg viewBox="0 0 100 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <rect x="2.5" y="2.5" width="95" height="195" rx="13" fill="url(#gBack)" stroke="#2a170a" stroke-width="3"/>
-    <rect x="14" y="14" width="72" height="172" rx="8" fill="none" stroke="rgba(255,220,160,.25)" stroke-width="3"/>
+    <rect x="2.5" y="2.5" width="95" height="195" rx="13" fill="url(#gBack)" stroke="#5b4a36" stroke-width="3"/>
+    <rect x="15" y="15" width="70" height="170" rx="8" fill="none" stroke="rgba(110,88,60,.30)" stroke-width="3"/>
     <circle cx="50" cy="100" r="7" fill="url(#gPin)"/></svg>`;
 }
 function humanMustPick() {
@@ -344,11 +410,7 @@ function renderPile() {
   pile.style.top = top + 'px';
   const cw = game.clientWidth - 16, ch = game.clientHeight - top - 10;
   const head = 64;
-  const total = Math.max(...G.pozoPos.map((p) => p.slot)) + 1;
-  const cols = Math.max(3, Math.min(6, Math.round(Math.sqrt(total * (cw / Math.max(1, ch - head))))));
-  const rows = Math.ceil(total / cols);
-  const cellW = cw / cols, cellH = (ch - head - 6) / rows;
-  const tw = Math.max(26, Math.min(52, Math.min(cellW, cellH) * 0.5));
+  const { tw, pos } = pileLayout(cw, ch - head - 4);
   const e = ends();
   const need = e ? (e[0] === e[1] ? `un ${e[0]}` : `un ${e[0]} o un ${e[1]}`) : '';
   const last = UI.lastDrawn;
@@ -356,9 +418,8 @@ function renderPile() {
     ? `<span class="pile-last">${tileSVG(last[0], last[1], false)}</span><span>Te salió el ${tileName(last)}: no sirve.<br><small>Coge otra${need ? ` · necesitas ${need}` : ''}</small></span>`
     : `<span>Elige una ficha del montón${need ? `<br><small>Necesitas ${need}</small>` : ''}</span>`}</div>`;
   G.pozoPos.forEach((p, i) => {
-    const cx = (p.slot % cols + 0.5 + p.dx) * cellW;
-    const cy = head + (Math.floor(p.slot / cols) + 0.5 + p.dy) * cellH;
-    html += `<button class="pt" data-i="${i}" aria-label="Ficha boca abajo" style="left:${cx - tw / 2}px;top:${cy - tw}px;width:${tw}px;height:${tw * 2}px;transform:rotate(${p.rot}deg)">${backSVG()}</button>`;
+    const q = pos[p.id]; if (!q) return;
+    html += `<button class="pt" data-i="${i}" aria-label="Ficha boca abajo" style="left:${q.cx - tw / 2}px;top:${head + q.cy - tw}px;width:${tw}px;height:${tw * 2}px;transform:rotate(${q.rot}deg)">${backSVG()}</button>`;
   });
   pile.innerHTML = html;
   pile.hidden = false;
