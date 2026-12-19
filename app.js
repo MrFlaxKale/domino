@@ -1003,7 +1003,10 @@ document.addEventListener('visibilitychange', () => {
 /* ================= ARRANQUE ================= */
 function init() {
   injectDefs();
+  // La ficha del inicio es el logo: siempre con los puntos negros, elija lo que elija en Ajustes
+  const colors = settings.colors; settings.colors = false;
   $('#logoTile').innerHTML = tileSVG(6, 5, true);
+  settings.colors = colors;
   $('#btnContinue').onclick = () => { goFullscreen(); show('game'); };
   $('#btnInstall').onclick = installApp;
   $('#btnNew').onclick = () => {
