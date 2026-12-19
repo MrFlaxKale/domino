@@ -7,7 +7,7 @@
   --radius:16px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
-html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background-color:#1a5c3a}
 body{
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   font-size:20px;line-height:1.35;color:var(--text);
@@ -188,7 +188,6 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
   .home-inner{gap:12px}
   .home-inner .btn.big{min-height:60px;padding:14px 18px;font-size:22px}
 }
-.opponents{overflow:hidden}
 @media (max-width:360px){
   .opp.wide .backs{display:none}
   .opp.wide{gap:8px;padding:6px 10px}
@@ -203,3 +202,8 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
   background:#fbf7ea;color:#2a1c10;-webkit-user-select:text;user-select:text;outline:none}
 .names input:focus{border-color:var(--gold)}
 #btnResetNames{margin-top:16px;font-size:20px}
+/* La ficha del rival se encoge si no cabe (en vez de montarse sobre el "Montón") */
+.opp.wide{flex:1 1 auto;min-width:0}
+.opp.wide .backs{flex:0 1 auto;min-width:0;overflow:hidden}
+.opp.wide .who{flex:none}
+.opp.wide .count{flex:none}

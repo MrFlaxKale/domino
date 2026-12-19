@@ -336,7 +336,7 @@ function endRound(type, winnerIdx) {
   UI.busy = true;
   saveGame(); render();
   UI.reviewing = false;
-  UI.roundTimer = setTimeout(showRoundDialog, 2600);
+  UI.roundTimer = setTimeout(showRoundDialog, 1400);
 }
 
 function humanWon() {
@@ -701,12 +701,14 @@ function confirmDialog(text, yes, onYes) {
 function openMenu() {
   openDialog(`<h2>Menú</h2>
     <button class="btn big primary" data-act="resume">Seguir jugando</button>
+    <button class="btn big ghost" data-act="sound">${settings.sound ? '🔊 Sonido: activado' : '🔇 Sonido: quitado'}</button>
     <button class="btn big ghost" data-act="new">Nueva partida</button>
     <button class="btn big ghost" data-act="help">¿Cómo se juega?</button>
     <button class="btn big ghost" data-act="settings">Ajustes</button>
     <button class="btn big ghost" data-act="home">Ir al inicio</button>`,
   (a) => {
     closeDialog();
+    if (a === 'sound') { settings.sound = !settings.sound; saveSettings(); if (settings.sound) sndClack(); openMenu(); return; }
     if (a === 'new') confirmDialog('¿Empezar una partida nueva?<br><small>Se perderá la actual.</small>', 'Sí, nueva partida', () => { clearTimers(); show('setup'); });
     else if (a === 'help') show('help');
     else if (a === 'settings') show('settings');
@@ -861,7 +863,11 @@ function init() {
     if (b && dialogHandler) dialogHandler(b.dataset.act);
     else if (e.target.id === 'overlay' && dialogClosable) closeDialog();
   });
-  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 120); });
+  let rt, lastSize = innerWidth + 'x' + innerHeight;
+  window.addEventListener('resize', () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => { const sz = innerWidth + 'x' + innerHeight; if (sz !== lastSize) { lastSize = sz; render(); } }, 120);
+  });
   refreshHome();
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !local) {
