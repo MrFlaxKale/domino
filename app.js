@@ -118,6 +118,11 @@ const tileName = (t) => isDouble(t) ? `doble ${t[0]}` : `${t[1]}-${t[0]}`;
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function sortHand(h) { return h.sort((x, y) => (x[0] - y[0]) || (x[1] - y[1])); }
 
+/* Para frases como "puntos para ti" / "para Ana" / "para Nosotros" */
+function forName(t) {
+  if (!MODES[G.mode].teams && t === 0) return 'ti';
+  return teamName(t);
+}
 function teamName(t) {
   if (MODES[G.mode].teams) return t === 0 ? 'Nosotros' : 'Ellos';
   return G.players[t].name;
@@ -336,7 +341,7 @@ function showRoundDialog(quiet) {
                   : `${MODES[G.mode].teams ? 'Ellos ganan' : wname + ' gana'} la partida`;
     } else if (r.type === 'domino') {
       icon = won ? '🎉' : '💪';
-      title = r.winner === 0 ? '¡Dominó! Ganaste la mano' : (won ? `¡${wname} cerró! Gana tu pareja` : `${wname} ganó esta mano`);
+      title = r.winner === 0 ? '¡Ganaste la mano!' : (won ? `¡${wname} cerró! Gana tu pareja` : `${wname} ganó esta mano`);
     } else {
       icon = '🔒';
       title = 'Mano cerrada (tranque)';
@@ -351,16 +356,16 @@ function showRoundDialog(quiet) {
     <div class="trophy">${icon}</div>
     <h2>${title}</h2>
     ${sub ? `<p>${sub}</p>` : ''}
-    ${!r.tie ? `<p class="big-points">+${r.points}</p><p>puntos para <b>${teamName(r.winTeam)}</b></p>` : ''}
+    ${!r.tie ? `<p class="big-points">+${r.points}</p><p>puntos para <b>${forName(r.winTeam)}</b></p>` : ''}
     <div>${rows}</div>
     <p><b>Marcador</b> (se gana a ${G.target})</p>
     <div class="res-scores">${scores}</div>
     ${gameOver
       ? `<button class="btn big primary" data-act="again">Jugar otra partida</button>
-         <button class="btn big ghost" data-act="look">👀 Ver la mesa</button>
+         <button class="btn big ghost" data-act="look">Ver la mesa</button>
          <button class="btn big ghost" data-act="home">Ir al inicio</button>`
       : `<button class="btn big primary" data-act="next">Siguiente mano ▶</button>
-         <button class="btn big ghost" data-act="look">👀 Ver la mesa</button>`}`;
+         <button class="btn big ghost" data-act="look">Ver la mesa</button>`}`;
   openDialog(html, (act) => {
     closeDialog();
     if (act === 'next') newRound();
@@ -544,8 +549,8 @@ function renderStatus() {
     const r = G.result;
     if (UI.reviewing && r) {
       txt = r.tie ? 'Así quedó la mesa (empate)'
-                  : `Así quedó la mesa · +${r.points} para ${teamName(r.winTeam)}`;
-    } else txt = r && r.tie ? 'Mano cerrada' : (r && r.winner === 0 ? '¡Dominó!' : 'Fin de la mano');
+                  : `Así quedó la mesa · +${r.points} para ${forName(r.winTeam)}`;
+    } else txt = r && r.tie ? 'Mano cerrada' : (r && r.winner === 0 ? '¡Ganaste la mano!' : 'Fin de la mano');
   } else if (G.turn === 0) {
     mine = true;
     if (UI.selected) txt = '¿Dónde la pones? Toca un ➕';
@@ -587,7 +592,10 @@ function renderHand() {
   const perRow = settings.big ? Math.max(4, Math.min(7, Math.ceil(n / 2)))
                               : (n <= 7 ? Math.max(n, 5) : Math.min(10, Math.ceil(n / 2)));
   const gap = 8;
-  const tw = Math.max(34, Math.min(72, Math.floor((cw - gap * (perRow - 1) - 8) / perRow)));
+  // En pantallas bajas limitamos el tamaño para que quepan todas las filas y quede sitio para la mesa
+  const rows = Math.ceil(n / perRow) || 1;
+  const maxByHeight = Math.floor((window.innerHeight * 0.40 - 30 - 8 * (rows - 1)) / (2 * rows));
+  const tw = Math.max(30, Math.min(72, maxByHeight, Math.floor((cw - gap * (perRow - 1) - 8) / perRow)));
   hand.classList.toggle('myturn', myTurn);
   hand.innerHTML = me.hand.map((t) => {
     const k = key(t);

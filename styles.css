@@ -177,3 +177,20 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .actions .btn + .btn{margin-left:0}
 .actions .btn{min-width:0}
 .actions .btn{font-size:22px;padding:12px 16px;flex:0 1 auto;white-space:nowrap}
+
+/* Pantalla de inicio: si no cabe (móviles pequeños), se puede deslizar */
+#home{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.home-inner{padding:20px 0 28px}
+@media (max-height:720px){
+  .logo{width:64px;height:128px}
+  h1{font-size:44px}
+  .tagline{font-size:19px;margin-bottom:4px}
+  .home-inner{gap:12px}
+  .home-inner .btn.big{min-height:60px;padding:14px 18px;font-size:22px}
+}
+.opponents{overflow:hidden}
+@media (max-width:360px){
+  .opp.wide .backs{display:none}
+  .opp.wide{gap:8px;padding:6px 10px}
+  .opp{min-width:0}
+}
