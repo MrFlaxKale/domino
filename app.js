@@ -36,7 +36,7 @@ function applyNames() {
 const SPEED_MS = { lenta: 2300, normal: 1500, rapida: 750 };
 const PIP_COLORS = { 1: '#1565c0', 2: '#2e7d32', 3: '#c62828', 4: '#6a1b9a', 5: '#e65100', 6: '#00838f' };
 
-const DEFAULT_SETTINGS = { speed: 'normal', sound: true, colors: false, big: true, myName: '',
+const DEFAULT_SETTINGS = { speed: 'normal', sound: true, colors: false, big: false, myName: '',
                            target: 100, difficulty: 'normal', mode: 'uno' };
 let settings = load('domino.settings', DEFAULT_SETTINGS);
 settings = Object.assign({}, DEFAULT_SETTINGS, settings);
