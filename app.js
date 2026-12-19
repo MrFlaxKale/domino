@@ -628,7 +628,7 @@ function renderBoard() {
   all.forEach((it) => { x0 = Math.min(x0, it.x); y0 = Math.min(y0, it.y); x1 = Math.max(x1, it.x + it.w); y1 = Math.max(y1, it.y + it.h); });
   // Si aún hay pocas fichas, reservamos el ancho completo para que no "salten" de tamaño
   const bw = Math.max(x1 - x0, 6), bh = Math.max(y1 - y0, 3);
-  const pad = 14;
+  const pad = $('#game').classList.contains('four') ? 8 : 14;
   const u = Math.min((cw - pad * 2) / Math.max(bw, W * 0.75), (ch - pad * 2) / bh, 64);
   const ox = (cw - (x1 - x0) * u) / 2 - x0 * u;
   const oy = (ch - (y1 - y0) * u) / 2 - y0 * u;
@@ -663,14 +663,20 @@ function renderScores() {
 }
 
 function renderOpponents() {
-  const order = G.players.length === 2 ? [1] : [3, 2, 1];
+  // Con 4 jugadores: enfrente arriba y los de los lados en tiras finas junto a la mesa
+  const four = G.players.length === 4;
+  const order = four ? [2] : [1];
   const teams = MODES[G.mode].teams;
+  const sideL = $('#sideL'), sideR = $('#sideR');
+  sideL.hidden = sideR.hidden = !four;
+  $('#game').classList.toggle('four', four);
+  if (four) { sideL.innerHTML = sideHTML(3, 'left'); sideR.innerHTML = sideHTML(1, 'right'); }
   $('#opponents').innerHTML = order.map((i) => {
     const p = G.players[i];
     const turn = G.phase === 'play' && G.turn === i;
     const n = p.hand.length;
     const b = UI.bubbles[i];
-    return `<div class="opp${turn ? ' turn' : ''}${order.length === 1 ? ' wide' : ''}">
+    return `<div class="opp${turn ? ' turn' : ''} wide">
       <div class="who"><span class="avatar" style="background:${p.color}">${p.name[0]}</span>${p.name}${turn ? '<span class="thinking"><i></i><i></i><i></i></span>' : ''}</div>
       ${teams && p.team === G.players[0].team ? '<span class="tag">Tu pareja</span>' : ''}
       ${G.phase === 'play'
@@ -683,6 +689,22 @@ function renderOpponents() {
   }).join('') + (MODES[G.mode].pozo
     ? `<div class="opp pozo"><div class="who">Montón</div><div class="count"><b>${G.pozo.length}</b> ${G.pozo.length === 1 ? 'ficha' : 'fichas'}</div></div>`
     : '');
+}
+
+function sideHTML(i, where) {
+  const p = G.players[i];
+  const turn = G.phase === 'play' && G.turn === i;
+  const n = p.hand.length;
+  const b = UI.bubbles[i];
+  const body = G.phase === 'play'
+    ? `<div class="sbacks">${'<i></i>'.repeat(Math.min(n, 9))}</div><div class="snum">${n}</div>`
+    : `<div class="sopen">${p.hand.map((t) => tileSVG(t[0], t[1], true)).join('')}</div><div class="snum">${handPips(p)}<small>pts</small></div>`;
+  return `<div class="sopp ${where}${turn ? ' turn' : ''}">
+    <span class="avatar" style="background:${p.color}">${p.name[0]}</span>
+    ${turn ? '<span class="thinking"><i></i><i></i><i></i></span>' : ''}
+    ${body}
+    ${b ? `<div class="sbubble${Date.now() - (UI.bubbleAt[i] || 0) < 80 ? ' anim' : ''}"><b>${p.name}</b>${b}</div>` : ''}
+  </div>`;
 }
 
 function showBubble(pi, text) {

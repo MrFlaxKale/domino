@@ -52,8 +52,12 @@
     <button class="icon-btn" id="btnMenu" aria-label="Menú">☰</button>
   </header>
   <div id="opponents" class="opponents"></div>
-  <div id="boardWrap" class="board-wrap">
-    <div id="board"></div>
+  <div class="table-row">
+    <div id="sideL" class="side" hidden></div>
+    <div id="boardWrap" class="board-wrap">
+      <div id="board"></div>
+    </div>
+    <div id="sideR" class="side" hidden></div>
   </div>
   <div id="status" class="status"></div>
   <div id="pile" class="pile" hidden></div>
@@ -72,16 +76,18 @@
   <div class="scroll help">
     <p><b>1.</b> Cuando sea tu turno, las fichas que <b>se pueden poner brillan</b> y suben un poco. Las que no sirven se ven apagadas.</p>
     <p><b>2.</b> <b>Toca una ficha</b> para ponerla. Si cabe en los dos lados de la mesa, aparecen dos huecos que parpadean: toca el hueco donde la quieras poner.</p>
-    <p><b>3.</b> Si no tienes ninguna ficha que sirva, aparece un botón grande: <b>«Robar»</b> (coges una ficha del montón) o <b>«Paso»</b> si no se puede robar.</p>
+    <p><b>3.</b> Si no tienes ninguna ficha que sirva y hay montón, aparecen las fichas del montón <b>boca abajo</b>: <b>toca la que quieras</b> para cogerla. Si tampoco sirve, coge otra. Si no hay montón, aparece el botón <b>«Paso»</b>.</p>
     <p><b>4.</b> Gana la mano quien se quede antes sin fichas. Se lleva los puntos de las fichas que les quedan a los rivales.</p>
     <p><b>5.</b> Si nadie puede jugar, la mano está <b>cerrada (tranque)</b>: gana quien tenga menos puntos en la mano.</p>
     <p><b>6.</b> La partida la gana quien llegue antes a los puntos elegidos (por ejemplo, 100).</p>
+    <p><b>7.</b> Al acabar cada mano sale un resumen. Con <b>«Ver la mesa»</b> puedes mirar cómo quedó la mesa y las fichas que le quedaban a cada uno.</p>
     <h3>Modos de juego</h3>
     <p><b>Uno contra uno:</b> tú contra <span data-name="r1">Ana</span>. Si no tienes ficha, robas del montón.</p>
     <p><b>Uno contra uno sin robar:</b> igual, pero si no tienes ficha, pasas.</p>
-    <p><b>Por parejas:</b> tú y <span data-name="p2">Carmen</span> (enfrente) contra <span data-name="p1">Pepe</span> y <span data-name="p3">Luis</span>. Los puntos son de la pareja.</p>
-    <p class="muted">Los nombres de los rivales se pueden cambiar en Ajustes.</p>
-    <p><b>Cuatro jugadores:</b> todos contra todos.</p>
+    <p><b>Por parejas:</b> tú y <span data-name="p2">Carmen</span> (enfrente) contra <span data-name="p1">Pepe</span> (a tu derecha) y <span data-name="p3">Luis</span> (a tu izquierda). Los puntos son de la pareja.</p>
+    <p><b>Cuatro jugadores:</b> todos contra todos, sentados igual que por parejas.</p>
+    <p class="muted">Se juega por turnos hacia la derecha: tú, el de tu derecha, el de enfrente y el de tu izquierda.</p>
+    <p class="muted">Los nombres (también el tuyo) se pueden cambiar en Ajustes.</p>
     <p class="muted">La partida se guarda sola. Si cierras la app, al volver toca «Continuar partida».</p>
   </div>
 </section>

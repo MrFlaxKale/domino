@@ -247,3 +247,34 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 /* Texto de estado en dos líneas (al terminar la mano) */
 .status.two{flex-direction:column;gap:2px;line-height:1.2}
 .status-sub{display:block;font-size:21px;color:var(--gold)}
+
+/* Mesa con rivales a los lados (partidas de 4) */
+.table-row{flex:1;display:flex;min-height:120px;position:relative;z-index:3}
+.table-row .board-wrap{flex:1;min-width:0}
+.four .table-row{padding:0 4px}
+.four .table-row .board-wrap{margin:4px 3px}
+.side{width:40px;flex:none;display:flex;align-items:center;justify-content:center}
+.side[hidden]{display:none}
+.sopp{position:relative;width:40px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;
+  border-radius:14px;background:rgba(0,0,0,.18);border:3px solid transparent;transition:border-color .2s, background .2s}
+.sopp.turn{border-color:var(--gold);background:rgba(255,213,74,.15)}
+.sopp .avatar{width:30px;height:30px;font-size:16px}
+.sopp .thinking{margin:0}
+.sbacks{display:flex;flex-direction:column;gap:2px}
+.sbacks i{display:block;width:20px;height:9px;border-radius:2px;background:linear-gradient(135deg,#fffef9,#e3d8bb);border:1px solid #5b4a36}
+.snum{font-size:20px;font-weight:800;color:#fff;line-height:1;display:flex;flex-direction:column;align-items:center}
+.snum small{font-size:11px;color:var(--muted);font-weight:700}
+.sopen{display:grid;grid-template-columns:repeat(2,14px);gap:2px}
+.sopen svg{width:14px;height:28px;display:block}
+.sbubble{position:absolute;top:50%;transform:translateY(-50%);background:#fff;color:#222;font-weight:800;font-size:20px;
+  padding:6px 12px;border-radius:14px;white-space:nowrap;z-index:7;box-shadow:0 4px 12px rgba(0,0,0,.35);
+  display:flex;flex-direction:column;align-items:center;line-height:1.15}
+.sbubble b{font-size:14px;color:#666}
+.sopp.left .sbubble{left:calc(100% + 10px)}
+.sopp.right .sbubble{right:calc(100% + 10px)}
+.sbubble::before{content:"";position:absolute;top:50%;margin-top:-8px;border:8px solid transparent}
+.sopp.left .sbubble::before{right:100%;border-right-color:#fff}
+.sopp.right .sbubble::before{left:100%;border-left-color:#fff}
+.sbubble.anim{animation:sbubblePop .25s ease-out}
+@keyframes sbubblePop{0%{transform:translateY(-50%) scale(.6);opacity:0}100%{transform:translateY(-50%) scale(1);opacity:1}}
+.opp .tag{white-space:nowrap;flex:none}
