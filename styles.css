@@ -227,3 +227,15 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 
 /* reverso blanco de las fichas (rival y montón) */
 .backs i{background:linear-gradient(135deg,#fffef9,#e3d8bb);border:1px solid #5b4a36}
+
+/* Cartel del rival: la animación de entrada ya no lo descoloca */
+.bubble{animation:bubblePop .25s ease-out}
+@keyframes bubblePop{
+  0%{transform:translate(-50%,6px) scale(.6);opacity:0}
+  100%{transform:translate(-50%,6px) scale(1);opacity:1}
+}
+/* El recuadro del rival (uno contra uno) tiene ancho fijo: no cambia al robar, y el cartel no se mueve */
+.opp.wide{flex:1 1 0}
+/* Solo se anima al aparecer; al redibujar la pantalla no vuelve a "saltar" */
+.bubble{animation:none}
+.bubble.anim{animation:bubblePop .25s ease-out}

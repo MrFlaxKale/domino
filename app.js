@@ -42,7 +42,7 @@ let settings = load('domino.settings', DEFAULT_SETTINGS);
 settings = Object.assign({}, DEFAULT_SETTINGS, settings);
 
 let G = load('domino.game', null);           // estado de la partida (se guarda)
-const UI = { reviewing: false, selected: null, bubbles: {}, freshKey: null, animKey: null, timer: null, busy: false, roundTimer: null };
+const UI = { bubbleAt: {}, reviewing: false, selected: null, bubbles: {}, freshKey: null, animKey: null, timer: null, busy: false, roundTimer: null };
 
 function load(k, def) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } }
 function saveSettings() { localStorage.setItem('domino.settings', JSON.stringify(settings)); }
@@ -393,9 +393,7 @@ function pozoTake(idx) {
 }
 function backSVG() {
   return `<svg viewBox="0 0 100 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <rect x="2.5" y="2.5" width="95" height="195" rx="13" fill="url(#gBack)" stroke="#5b4a36" stroke-width="3"/>
-    <rect x="15" y="15" width="70" height="170" rx="8" fill="none" stroke="rgba(110,88,60,.30)" stroke-width="3"/>
-    <circle cx="50" cy="100" r="7" fill="url(#gPin)"/></svg>`;
+    <rect x="2.5" y="2.5" width="95" height="195" rx="13" fill="url(#gBack)" stroke="#5b4a36" stroke-width="3"/></svg>`;
 }
 function humanMustPick() {
   return settings.pickDraw && G && G.phase === 'play' && G.turn === 0 && !UI.busy && !humanCanPlay() && G.pozo.length > 0;
@@ -680,7 +678,7 @@ function renderOpponents() {
            <div class="count">${n} ${n === 1 ? 'ficha' : 'fichas'}</div>`
         : `<div class="open">${p.hand.map((t) => tileSVG(t[0], t[1], true)).join('') || '¡Sin fichas!'}</div>
            <div class="count"><b>${handPips(p)}</b> puntos</div>`}
-      ${b ? `<div class="bubble">${b}</div>` : ''}
+      ${b ? `<div class="bubble${Date.now() - (UI.bubbleAt[i] || 0) < 80 ? " anim" : ""}">${b}</div>` : ""}
     </div>`;
   }).join('') + (MODES[G.mode].pozo
     ? `<div class="opp pozo"><div class="who">Montón</div><div class="count"><b>${G.pozo.length}</b> ${G.pozo.length === 1 ? 'ficha' : 'fichas'}</div></div>`
@@ -689,7 +687,7 @@ function renderOpponents() {
 
 function showBubble(pi, text) {
   if (pi === 0) return;
-  UI.bubbles[pi] = text;
+  UI.bubbles[pi] = text; UI.bubbleAt[pi] = Date.now();
   renderOpponents();
   setTimeout(() => { if (UI.bubbles[pi] === text) { delete UI.bubbles[pi]; if (G) renderOpponents(); } }, 2400);
 }
