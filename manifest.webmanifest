@@ -3,6 +3,7 @@
   "short_name": "Dominó",
   "description": "Dominó sin publicidad, grande y tranquilo.",
   "lang": "es",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

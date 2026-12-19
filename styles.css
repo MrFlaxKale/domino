@@ -168,3 +168,12 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .dialog .big-points{font-size:36px}
 .res-row{padding:5px 0}
 .dialog .btn[data-act="next"],.dialog .btn[data-act="again"]{position:sticky;bottom:0;z-index:1}
+
+/* fichas de los rivales boca arriba al acabar la mano */
+.opp .open{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;max-width:150px;font-size:15px;font-weight:700}
+.opp.wide .open{max-width:220px}
+.opp .open svg{width:17px;height:34px}
+.opp .count b{color:#fff}
+.actions .btn + .btn{margin-left:0}
+.actions .btn{min-width:0}
+.actions .btn{font-size:22px;padding:12px 16px;flex:0 1 auto;white-space:nowrap}

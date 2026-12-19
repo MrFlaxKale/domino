@@ -24,7 +24,7 @@ let settings = load('domino.settings', DEFAULT_SETTINGS);
 settings = Object.assign({}, DEFAULT_SETTINGS, settings);
 
 let G = load('domino.game', null);           // estado de la partida (se guarda)
-const UI = { selected: null, bubbles: {}, freshKey: null, animKey: null, timer: null, busy: false, roundTimer: null };
+const UI = { reviewing: false, selected: null, bubbles: {}, freshKey: null, animKey: null, timer: null, busy: false, roundTimer: null };
 
 function load(k, def) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } }
 function saveSettings() { localStorage.setItem('domino.settings', JSON.stringify(settings)); }
@@ -146,7 +146,7 @@ function newRound() {
   G.line = []; G.origin = 0; G.passes = 0; G.lastKey = null;
   G.passedOn = G.players.map(() => []);
   G.round++; G.phase = 'play'; G.result = null;
-  UI.selected = null; UI.bubbles = {}; UI.freshKey = null;
+  UI.selected = null; UI.bubbles = {}; UI.freshKey = null; UI.reviewing = false;
 
   if (G.nextStarter == null) {
     // Primera mano: empieza quien tenga el doble más alto (y debe ponerlo)
@@ -313,7 +313,8 @@ function endRound(type, winnerIdx) {
   G.phase = (!tie && G.scores[winTeam] >= G.target) ? 'gameEnd' : 'roundEnd';
   UI.busy = true;
   saveGame(); render();
-  UI.roundTimer = setTimeout(showRoundDialog, 1400);
+  UI.reviewing = false;
+  UI.roundTimer = setTimeout(showRoundDialog, 2600);
 }
 
 function humanWon() {
@@ -321,7 +322,7 @@ function humanWon() {
   return !r.tie && r.winTeam === G.players[0].team;
 }
 
-function showRoundDialog() {
+function showRoundDialog(quiet) {
   const r = G.result; if (!r) return;
   const gameOver = G.phase === 'gameEnd';
   const won = humanWon();
@@ -356,14 +357,18 @@ function showRoundDialog() {
     <div class="res-scores">${scores}</div>
     ${gameOver
       ? `<button class="btn big primary" data-act="again">Jugar otra partida</button>
+         <button class="btn big ghost" data-act="look">👀 Ver la mesa</button>
          <button class="btn big ghost" data-act="home">Ir al inicio</button>`
-      : `<button class="btn big primary" data-act="next">Siguiente mano ▶</button>`}`;
+      : `<button class="btn big primary" data-act="next">Siguiente mano ▶</button>
+         <button class="btn big ghost" data-act="look">👀 Ver la mesa</button>`}`;
   openDialog(html, (act) => {
     closeDialog();
     if (act === 'next') newRound();
+    else if (act === 'look') { UI.reviewing = true; render(); }
     else if (act === 'again') newGame(G.mode);
     else if (act === 'home') { G = null; saveGame(); show('home'); }
   }, false);
+  if (quiet) return;
   if (won) { sndWin(); if (gameOver) confetti(); } else if (!r.tie) sndLose();
 }
 
@@ -511,8 +516,11 @@ function renderOpponents() {
     return `<div class="opp${turn ? ' turn' : ''}${order.length === 1 ? ' wide' : ''}">
       <div class="who"><span class="avatar" style="background:${p.color}">${p.name[0]}</span>${p.name}${turn ? '<span class="thinking"><i></i><i></i><i></i></span>' : ''}</div>
       ${teams && p.team === G.players[0].team ? '<span class="tag">Tu pareja</span>' : ''}
-      <div class="backs">${'<i></i>'.repeat(Math.min(n, 9))}</div>
-      <div class="count">${n} ${n === 1 ? 'ficha' : 'fichas'}</div>
+      ${G.phase === 'play'
+        ? `<div class="backs">${'<i></i>'.repeat(Math.min(n, 9))}</div>
+           <div class="count">${n} ${n === 1 ? 'ficha' : 'fichas'}</div>`
+        : `<div class="open">${p.hand.map((t) => tileSVG(t[0], t[1], true)).join('') || '¡Sin fichas!'}</div>
+           <div class="count"><b>${handPips(p)}</b> puntos</div>`}
       ${b ? `<div class="bubble">${b}</div>` : ''}
     </div>`;
   }).join('') + (MODES[G.mode].pozo
@@ -534,7 +542,10 @@ function renderStatus() {
   let txt = '', mine = false;
   if (G.phase !== 'play') {
     const r = G.result;
-    txt = r && r.tie ? 'Mano cerrada' : (r && r.winner === 0 ? '¡Dominó!' : 'Fin de la mano');
+    if (UI.reviewing && r) {
+      txt = r.tie ? 'Así quedó la mesa (empate)'
+                  : `Así quedó la mesa · +${r.points} para ${teamName(r.winTeam)}`;
+    } else txt = r && r.tie ? 'Mano cerrada' : (r && r.winner === 0 ? '¡Dominó!' : 'Fin de la mano');
   } else if (G.turn === 0) {
     mine = true;
     if (UI.selected) txt = '¿Dónde la pones? Toca un ➕';
@@ -552,7 +563,11 @@ function renderStatus() {
 function renderActions() {
   const a = $('#actions');
   const myTurn = G.phase === 'play' && G.turn === 0 && !UI.busy;
-  if (myTurn && !humanCanPlay()) {
+  if (G.phase !== 'play' && UI.reviewing) {
+    a.innerHTML = G.phase === 'gameEnd'
+      ? `<button class="btn primary" data-act="summary">Ver resultado</button>`
+      : `<button class="btn" data-act="summary">Resumen</button><button class="btn primary" data-act="next">Siguiente mano ▶</button>`;
+  } else if (myTurn && !humanCanPlay()) {
     a.innerHTML = G.pozo.length
       ? `<button class="btn primary" data-act="draw">Robar ficha</button>`
       : `<button class="btn primary" data-act="pass">Paso</button>`;
@@ -631,6 +646,10 @@ function onActionTap(e) {
     doPass(0);
   } else if (act === 'cancel') {
     UI.selected = null; render();
+  } else if (act === 'summary') {
+    showRoundDialog(true);
+  } else if (act === 'next') {
+    UI.reviewing = false; newRound();
   }
 }
 function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
@@ -707,6 +726,35 @@ window.addEventListener('popstate', () => {
 
 function refreshHome() {
   $('#btnContinue').hidden = !(G && G.phase !== 'gameEnd');
+  $('#btnInstall').hidden = isInstalled();
+}
+
+/* ---------- instalar como app / pantalla completa ---------- */
+let installEvent = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; refreshHome(); });
+window.addEventListener('appinstalled', () => { installEvent = null; refreshHome(); });
+function isInstalled() {
+  return window.matchMedia('(display-mode: standalone)').matches ||
+         window.matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+}
+async function installApp() {
+  if (installEvent) {
+    installEvent.prompt();
+    try { await installEvent.userChoice; } catch (e) {}
+    installEvent = null; refreshHome();
+    return;
+  }
+  openDialog(`<h2>Instalar el dominó</h2>
+    <p style="text-align:left">1. Toca los <b>tres puntitos ⋮</b> de arriba a la derecha de Chrome.</p>
+    <p style="text-align:left">2. Toca <b>«Añadir a pantalla de inicio»</b> o <b>«Instalar aplicación»</b>.</p>
+    <p style="text-align:left">3. Si te pregunta, elige <b>«Instalar»</b> (no «Crear acceso directo»).</p>
+    <button class="btn big primary" data-act="ok">Entendido</button>`, () => closeDialog());
+}
+/* Si se abre desde el navegador (no instalada), al menos ocultamos la barra de direcciones */
+function goFullscreen() {
+  if (isInstalled() || document.fullscreenElement) return;
+  const el = document.documentElement;
+  if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
 }
 
 /* ---------- elegir partida ---------- */
@@ -754,14 +802,15 @@ document.addEventListener('visibilitychange', () => {
 function init() {
   injectDefs();
   $('#logoTile').innerHTML = tileSVG(6, 5, true);
-  $('#btnContinue').onclick = () => show('game');
+  $('#btnContinue').onclick = () => { goFullscreen(); show('game'); };
+  $('#btnInstall').onclick = installApp;
   $('#btnNew').onclick = () => {
     if (G && G.phase !== 'gameEnd') confirmDialog('¿Empezar una partida nueva?<br><small>Se perderá la que tienes a medias.</small>', 'Sí, nueva partida', () => show('setup'));
     else show('setup');
   };
   $('#btnHelpHome').onclick = () => show('help');
   $('#btnSettingsHome').onclick = () => show('settings');
-  $('#btnStart').onclick = () => { audio(); newGame(settings.mode); show('game'); };
+  $('#btnStart').onclick = () => { audio(); goFullscreen(); newGame(settings.mode); show('game'); };
   $('#btnMenu').onclick = openMenu;
   $$('[data-back]').forEach((b) => { b.onclick = () => history.back(); });
   $('#hand').addEventListener('click', onHandTap);
@@ -776,7 +825,11 @@ function init() {
   refreshHome();
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !local) {
+    const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && $('#home').classList.contains('active') && $('#overlay').hidden) location.reload();
+    });
   }
 }
 init();
