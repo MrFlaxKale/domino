@@ -279,3 +279,20 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .sbubble.anim{animation:sbubblePop .25s ease-out}
 @keyframes sbubblePop{0%{transform:translateY(-50%) scale(.6);opacity:0}100%{transform:translateY(-50%) scale(1);opacity:1}}
 .opp .tag{white-space:nowrap;flex:none}
+
+/* Fin de partida: se distingue del fin de una mano */
+.final-tag{align-self:center;margin:0 auto;padding:4px 16px;border-radius:999px;background:#1f6b45;color:#fff;font-size:17px;font-weight:800;text-align:center}
+.trophy.game-win{animation:gameWin 1.1s ease-out 2}
+.trophy.game-lose{animation:gameLose 1.4s ease-in-out 2}
+@keyframes gameWin{0%{transform:scale(.4) rotate(-12deg)}35%{transform:scale(1.35) rotate(10deg)}60%{transform:scale(1.1) rotate(-8deg)}80%{transform:scale(1.15) rotate(5deg)}100%{transform:none}}
+@keyframes gameLose{0%,100%{transform:none}30%{transform:rotate(-8deg)}70%{transform:rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){.trophy.game-win,.trophy.game-lose{animation:none}}
+/* Mesa final: el botón principal arriba y los otros dos debajo */
+.actions.final{flex-wrap:wrap}
+.actions.final .btn{flex:1 1 0;font-size:20px;padding:11px 10px}
+.actions.final .btn.primary{flex:1 1 100%;font-size:22px}
+.hand.review{min-height:0;padding-top:4px}
+/* Al acabar la mano, las fichas del de arriba van en fila bajo su nombre (antes se apilaban y empujaban la pantalla) */
+.opp.wide.shown{flex-wrap:wrap;justify-content:center;gap:4px 12px}
+.opp.wide.shown .open{order:9;flex:1 0 100%;max-width:none}
+@media (max-height:640px){.sopen{grid-template-columns:repeat(2,11px)}.sopen svg{width:11px;height:22px}.sopp{gap:4px;padding:4px 0}}

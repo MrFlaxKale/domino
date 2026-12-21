@@ -123,8 +123,28 @@ function sndNotes(freqs, step = 0.13, dur = 0.35, vol = 0.18, type = 'sine') {
   });
 }
 const sndTurn = () => sndNotes([660, 880], 0.12, 0.3, 0.12);
-const sndWin = () => sndNotes([523, 659, 784, 1047], 0.14, 0.45, 0.18, 'triangle');
-const sndLose = () => sndNotes([440, 392, 349], 0.18, 0.4, 0.12, 'triangle');
+// Fin de mano: corto y discreto. Fin de partida: una melodía completa, para que se distingan bien
+const sndWin = () => sndNotes([587, 740, 880], 0.09, 0.28, 0.14, 'triangle');
+const sndLose = () => sndNotes([392, 330], 0.16, 0.3, 0.11, 'triangle');
+// Cada nota: [frecuencia, cuándo empieza, cuánto dura]
+function sndTune(notes, vol) {
+  const c = audio(); if (!c) return;
+  const t0 = c.currentTime + 0.05;
+  notes.forEach(([fq, at, dur]) => {
+    const t = t0 + at, o = c.createOscillator(), g = c.createGain();
+    o.type = 'triangle'; o.frequency.value = fq;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
+  });
+}
+const sndGameWin = () => sndTune([
+  [523, 0, .25], [659, .16, .25], [784, .32, .25], [1047, .48, .5],
+  [880, .88, .25], [988, 1.04, .25], [1047, 1.2, .3],
+  [523, 1.6, 1.5], [659, 1.6, 1.5], [784, 1.6, 1.5], [1047, 1.6, 1.5]], 0.15);
+const sndGameLose = () => sndTune([
+  [440, 0, .45], [392, .32, .45], [330, .64, .55], [349, 1.06, .45], [392, 1.38, .5],
+  [262, 1.85, 1.4], [330, 1.85, 1.4], [392, 1.85, 1.4]], 0.11);
 const sndDraw = () => sndNotes([330], 0, 0.12, 0.12, 'square');
 const sndNope = () => sndNotes([247, 196], 0.09, 0.16, 0.16, 'triangle');
 
@@ -427,7 +447,9 @@ function onPileTap(e) {
   audio();
   b.classList.add('picked');
   UI.busy = true;
+  const game = G, round = G.round;
   setTimeout(() => {
+    if (G !== game || G.round !== round) return; // se empezó otra partida mientras tanto
     UI.busy = false;
     const t = pozoTake(Number(b.dataset.i));
     G.players[0].hand.push(t);
@@ -505,7 +527,8 @@ function showRoundDialog(quiet) {
   ).join('');
   const scores = G.scores.map((s, t) => `<div>${teamName(t)}<b>${s}</b></div>`).join('');
   const html = `
-    <div class="trophy">${icon}</div>
+    ${gameOver ? '<p class="final-tag">Fin de la partida</p>' : ''}
+    <div class="trophy${gameOver && !quiet ? (won ? ' game-win' : ' game-lose') : ''}">${icon}</div>
     <h2>${title}</h2>
     ${sub ? `<p>${sub}</p>` : ''}
     ${!r.tie ? `<p class="big-points">+${r.points}</p><p>puntos para <b>${forName(r.winTeam)}</b></p>` : ''}
@@ -526,7 +549,9 @@ function showRoundDialog(quiet) {
     else if (act === 'home') { G = null; saveGame(); show('home'); }
   }, false);
   if (quiet) return;
-  if (won) { sndWin(); if (gameOver) confetti(); } else if (!r.tie) sndLose();
+  if (gameOver) { if (won) { sndGameWin(); confetti(); } else sndGameLose(); }
+  else if (won) sndWin();
+  else if (!r.tie) sndLose();
 }
 
 function confetti() {
@@ -676,7 +701,7 @@ function renderOpponents() {
     const turn = G.phase === 'play' && G.turn === i;
     const n = p.hand.length;
     const b = UI.bubbles[i];
-    return `<div class="opp${turn ? ' turn' : ''} wide">
+    return `<div class="opp${turn ? ' turn' : ''} wide${G.phase !== 'play' && n ? ' shown' : ''}">
       <div class="who"><span class="avatar" style="background:${p.color}">${p.name[0]}</span>${p.name}${turn ? '<span class="thinking"><i></i><i></i><i></i></span>' : ''}</div>
       ${teams && p.team === G.players[0].team ? '<span class="tag">Tu pareja</span>' : ''}
       ${G.phase === 'play'
@@ -725,7 +750,8 @@ function renderStatus() {
       txt = 'Así quedó la mesa';
       txt2 = r.tie ? 'Empate: nadie suma puntos'
                    : `+${r.points} ${r.points === 1 ? 'punto' : 'puntos'} para ${forName(r.winTeam)}`;
-    } else txt = r && r.tie ? 'Mano cerrada' : (r && r.winner === 0 ? '¡Ganaste la mano!' : 'Fin de la mano');
+    } else if (G.phase === 'gameEnd') txt = 'Fin de la partida';
+    else txt = r && r.tie ? 'Mano cerrada' : (r && r.winner === 0 ? '¡Ganaste la mano!' : 'Fin de la mano');
   } else if (G.turn === 0) {
     mine = true;
     if (UI.selected) txt = '¿Dónde la pones? Toca un ➕';
@@ -750,9 +776,10 @@ function renderStatus() {
 function renderActions() {
   const a = $('#actions');
   const myTurn = G.phase === 'play' && G.turn === 0 && !UI.busy;
+  a.classList.toggle('final', G.phase === 'gameEnd' && UI.reviewing);
   if (G.phase !== 'play' && UI.reviewing) {
     a.innerHTML = G.phase === 'gameEnd'
-      ? `<button class="btn primary" data-act="summary">Ver resultado</button>`
+      ? `<button class="btn primary" data-act="again">Jugar otra partida</button><button class="btn" data-act="summary">Resultado</button><button class="btn" data-act="home">Ir al inicio</button>`
       : `<button class="btn" data-act="summary">Resumen</button><button class="btn primary" data-act="next">Siguiente mano ▶</button>`;
   } else if (myTurn && !humanCanPlay()) {
     a.innerHTML = G.pozo.length
@@ -777,7 +804,20 @@ function renderHand() {
   // En pantallas bajas limitamos el tamaño para que quepan todas las filas y quede sitio para la mesa
   const rows = Math.ceil(n / perRow) || 1;
   const maxByHeight = Math.floor((window.innerHeight * 0.40 - 30 - 8 * (rows - 1)) / (2 * rows));
-  const tw = Math.max(30, Math.min(72, maxByHeight, Math.floor((cw - gap * (perRow - 1) - 8) / perRow)));
+  let tw = Math.max(30, Math.min(72, maxByHeight, Math.floor((cw - gap * (perRow - 1) - 8) / perRow)));
+  const review = G.phase !== 'play' && UI.reviewing;
+  hand.classList.toggle('review', review);
+  if (review && n) {
+    // Mirando la mesa: la mano usa solo el sitio que sobra tras dejar un buen hueco para la mesa
+    const used = ['.topbar', '#opponents', '#status', '#actions'].reduce((h, q) => h + $('#game ' + q).offsetHeight, 0);
+    const free = $('#game').clientHeight - used - 40 - Math.max(150, window.innerHeight * 0.32);
+    let best = 14;
+    for (let r = 1; r <= 3; r++) {
+      const per = Math.ceil(n / r);
+      best = Math.max(best, Math.min(Math.floor((cw - gap * (per - 1) - 8) / per), Math.floor((free - gap * (r - 1)) / (2 * r))));
+    }
+    tw = Math.min(tw, best);
+  }
   hand.classList.toggle('myturn', myTurn);
   hand.innerHTML = me.hand.map((t) => {
     const k = key(t);
@@ -832,6 +872,10 @@ function onActionTap(e) {
     showRoundDialog(true);
   } else if (act === 'next') {
     UI.reviewing = false; newRound();
+  } else if (act === 'again') {
+    UI.reviewing = false; newGame(G.mode);
+  } else if (act === 'home') {
+    UI.reviewing = false; G = null; saveGame(); show('home');
   }
 }
 function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
