@@ -302,10 +302,10 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .bt.flying{visibility:hidden}
 /* El brazo que pone la ficha */
 .arm-layer{position:absolute;inset:0;overflow:hidden;z-index:8;pointer-events:none}
-.arm-wrap{position:absolute;inset:0}
-.arm{position:absolute;left:-95px;top:-27px;transform-origin:95px 27px;will-change:transform}
-.arm.shadow{opacity:.24}
-.arm svg,.fly-tile svg{width:100%;height:100%;display:block}
-.fly-tile{position:absolute;left:0;top:0;will-change:transform}
+.arm-layer canvas{position:absolute;inset:0;width:100%;height:100%}
+.arm-layer .arm-shadows{opacity:.36}
+.fly-tile,.fly-shadow{position:absolute;will-change:transform}
+.fly-tile svg{width:100%;height:100%;display:block}
+.fly-shadow{border-radius:6px;background:rgba(3,20,10,.34);box-shadow:0 0 7px 3px rgba(3,20,10,.34)}
 .slam-ring{position:absolute;border-radius:50%;border:5px solid rgba(255,244,205,.9);translate:-50% -50%;animation:slamRing .38s ease-out forwards}
 @keyframes slamRing{0%{transform:scale(.35);opacity:.95}100%{transform:scale(1.5);opacity:0}}

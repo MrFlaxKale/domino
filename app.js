@@ -81,7 +81,6 @@ function injectDefs() {
   d.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <linearGradient id="gIvory" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffef8"/><stop offset="1" stop-color="#eee4c8"/></linearGradient>
     <linearGradient id="gBack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffef9"/><stop offset="1" stop-color="#e6dcc0"/></linearGradient>
-    <linearGradient id="gSkin" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="160" y2="120"><stop offset="0" stop-color="#f3c39c"/><stop offset="1" stop-color="#d99a6c"/></linearGradient>
     <radialGradient id="gPin"><stop offset="0" stop-color="#fbeeb5"/><stop offset="1" stop-color="#9a7726"/></radialGradient>
   </defs></svg>`;
   document.body.appendChild(d.firstChild);
@@ -276,136 +275,219 @@ function place(pi, tile, side) {
 
 /* ================= EL BRAZO QUE PONE LA FICHA ================= */
 /* Visto desde arriba: un brazo coge la ficha, la levanta y la planta de golpe en la mesa.
+   Cada jugador tiene el suyo (arms/*.webp): nueve posturas de la mano, el antebrazo y el brazo.
+   Aquí se mueven como un brazo de verdad: hombro, codo, muñeca y dedos.
    La jugada ya está decidida cuando empieza; si algo la interrumpe (menú, cambiar de app…),
    settleFly() la termina al instante para que la partida nunca se quede a medias. */
-const ARM_W = 220, ARM_H = 1700, GRIP = { x: 95, y: 27 };   // GRIP: punto de la mano que queda sobre el centro de la ficha
-const FLY_MS = { lenta: 1000, normal: 820, rapida: 480 };   // desde que aparece el brazo hasta el golpe
-const SLEEVES = [['#f4efe2', '#d8cfb8'], null, null, null];
-function shade(hex, k) {
-  const n = parseInt(hex.slice(1), 16);
-  return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((c) => Math.max(0, Math.min(255, Math.round(c * k))).toString(16).padStart(2, '0')).join('');
-}
-const HAND = {
-  palm: 'M56 122 C52 150 57 178 66 202 L71 262 L137 262 L142 204 C153 178 157 152 154 128 C150 108 122 101 104 103 C82 103 60 106 56 122 Z',
-  thumb: 'M68 190 C46 172 37 146 47 112',
-  fingers: [['M69 126 C62 102 63 80 70 55', 24], ['M96 120 C95 92 96 64 98 38', 25], ['M122 123 C127 100 128 78 125 54', 23.5], ['M144 133 C152 116 153 101 150 85', 20]],
+const FLY_MS = { lenta: 1250, normal: 960, rapida: 560 };   // desde que aparece el brazo hasta el golpe
+const HOLD_MS = 170, BACK_MS = 470;                         // mano apoyada tras el golpe, y retirada
+/* grip: dónde queda el centro de la ficha respecto a la muñeca (cm), de mano plana a mano cerrada.
+   long: manga larga (la mano sale de dentro). lift y swing: cuánto levanta la ficha y cuánta curva hace */
+const ARMS = {
+  abuelo: { lift: 1, swing: 1, grip: [[-0.88, 15.9], [-1.61, 15], [-2.11, 14.28], [-2.46, 13.86]] },
+  ana: { lift: 0.9, swing: 1.3, grip: [[-0.78, 15.67], [-1.43, 14.79], [-1.85, 14.1], [-2.11, 13.7]] },
+  pepe: { lift: 1.25, swing: 0.6, grip: [[-0.96, 15.9], [-1.77, 15], [-2.35, 14.28], [-2.77, 13.86]] },
+  carmen: { lift: 0.9, swing: 1.2, long: true, grip: [[-0.82, 15.67], [-1.49, 14.79], [-1.94, 14.1], [-2.24, 13.7]] },
+  luis: { lift: 1.1, swing: 0.9, long: true, left: true, grip: [[-0.87, 15.9], [-1.58, 15], [-2.08, 14.28], [-2.41, 13.86]] },
 };
-function armSVG(sleeve, dark) {
-  const f = HAND.fingers, line = '#7a4a2c';
-  return `<svg viewBox="0 0 ${ARM_W} ${ARM_H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="${HAND.thumb}" stroke="${line}" stroke-width="32"/>
-    <path d="${HAND.palm}" fill="${line}" stroke="${line}" stroke-width="5"/>
-    <path d="${HAND.thumb}" stroke="url(#gSkin)" stroke-width="27"/>
-    ${[3, 2, 0, 1].map((i) => `<path d="${f[i][0]}" stroke="${line}" stroke-width="${f[i][1] + 5}"/><path d="${f[i][0]}" stroke="url(#gSkin)" stroke-width="${f[i][1]}"/>`).join('')}
-    <path d="${HAND.palm}" fill="url(#gSkin)"/>
-    <g stroke="#a86b45" stroke-width="2.2" opacity=".75">
-      <path d="M83 124 C82 112 82 104 83 96"/><path d="M109 122 C109 110 109 102 109 94"/><path d="M132 127 C134 116 134 108 133 101"/>
-      <path d="M60 160 C66 168 70 178 71 190"/>
-    </g>
-    <g stroke="#b97b53" stroke-width="2" opacity=".7">
-      <path d="M57 90 q7 -4 14 0"/><path d="M89 78 q7 -4 14 0"/><path d="M120 90 q7 -4 13 0"/><path d="M146 109 q5 -3 11 0"/>
-      <path d="M61 126 q8 -6 16 0"/><path d="M89 119 q8 -6 16 0"/><path d="M115 123 q7 -6 15 0"/><path d="M137 133 q6 -5 12 0"/>
-      <path d="M36 142 q7 -5 14 -2"/>
-    </g>
-    <g stroke="#ffe3cc" stroke-width="5" opacity=".45"><path d="M67 112 C64 98 64 86 67 74"/><path d="M93 104 C92 88 93 72 95 58"/><path d="M121 108 C124 96 124 84 123 74"/></g>
-    <g fill="#fbe3d6" stroke="#b9805c" stroke-width="1.6">
-      <ellipse cx="70.8" cy="52" rx="6.6" ry="8.2" transform="rotate(12 70.8 52)"/><ellipse cx="98" cy="35" rx="7.4" ry="9"/>
-      <ellipse cx="124.6" cy="51" rx="6.5" ry="8.2" transform="rotate(-6 124.6 51)"/><ellipse cx="149.6" cy="82" rx="5.4" ry="6.8" transform="rotate(-10 149.6 82)"/>
-      <ellipse cx="47.5" cy="109" rx="7" ry="8.6" transform="rotate(16 47.5 109)"/>
-    </g></g>
-    <path d="M50 300 L36 ${ARM_H} L180 ${ARM_H} L160 300 Z" fill="${sleeve}" stroke="${dark}" stroke-width="4"/>
-    <path d="M62 330 C70 420 60 520 58 700 M146 340 C140 430 152 560 156 760 M104 340 C98 400 110 460 104 560" fill="none" stroke="${dark}" stroke-width="5" stroke-linecap="round" opacity=".55"/>
-    <rect x="50" y="246" width="110" height="62" rx="13" fill="${sleeve}" stroke="${dark}" stroke-width="4"/>
-    <path d="M58 256 H152 M58 298 H152" stroke="${dark}" stroke-width="2" stroke-dasharray="6 5" opacity=".8"/>
-    <circle cx="142" cy="277" r="6" fill="#fff8e6" stroke="${dark}" stroke-width="2"/>
-  </svg>`;
+const ARM_CELLS = { hand: { x: -8, y: -4, w: 15, h: 24, ppc: 24 }, fore: { x: -7, y: -31, w: 14, h: 35, ppc: 20, sx: 1800, sy: 0 }, upper: { x: -8, y: -44, w: 16, h: 50, ppc: 14, sx: 2080, sy: 0 } };
+const FORE_CM = 25, UPPER_CM = 30;
+const ARM = { list: [], raf: 0, sheets: {} };
+const armOf = (pi) => (G.players.length === 2 ? ['abuelo', 'ana'] : ['abuelo', 'pepe', 'carmen', 'luis'])[pi];
+const mix = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = { out: (t) => 1 - Math.pow(1 - t, 3), inOut: (t) => t * t * (3 - 2 * t), in: (t) => t * t * t };
+
+function armCell(part, frame) {
+  const c = ARM_CELLS[part];
+  return part === 'hand' ? { ...c, sx: (frame % 5) * 360, sy: Math.floor(frame / 5) * 576 } : c;
 }
-function armShadowSVG() {
-  return `<svg viewBox="0 0 ${ARM_W} ${ARM_H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="none" stroke="#04140b" stroke-linecap="round">
-    <path d="${HAND.thumb}" stroke-width="32"/>${HAND.fingers.map(([d, w]) => `<path d="${d}" stroke-width="${w + 5}"/>`).join('')}
-    <path d="${HAND.palm}" fill="#04140b" stroke-width="5"/><path d="M50 250 L36 ${ARM_H} L180 ${ARM_H} L160 250 Z" fill="#04140b" stroke-width="4"/></g></svg>`;
+function loadArm(name) {
+  if (ARM.sheets[name]) return;
+  const s = ARM.sheets[name] = { img: new Image(), ready: false, shadows: {} };
+  s.img.onload = () => {
+    // Las sombras: la silueta de cada pieza, pequeña y difuminada
+    const make = (part, frame) => {
+      const c = armCell(part, frame), k = 5, pad = 2, cv = document.createElement('canvas');
+      cv.width = (c.w + pad * 2) * k; cv.height = (c.h + pad * 2) * k;
+      const x = cv.getContext('2d');
+      x.shadowColor = '#03140a'; x.shadowBlur = 5; x.shadowOffsetX = 1000;
+      x.drawImage(s.img, c.sx, c.sy, c.w * c.ppc, c.h * c.ppc, pad * k - 1000, pad * k, c.w * k, c.h * k);
+      s.shadows[part + (frame || 0)] = cv;
+    };
+    for (let i = 0; i < 9; i++) make('hand', i);
+    make('fore', 0); make('upper', 0);
+    s.ready = true;
+  };
+  s.img.onerror = () => { delete ARM.sheets[name]; };
+  s.img.src = `arms/${name}.webp`;
 }
+function loadArms() { if (G) G.players.forEach((_, pi) => loadArm(armOf(pi))); }
 
 function canFly() {
   return $('#game').classList.contains('active') && document.visibilityState === 'visible' && !!Element.prototype.animate
     && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
+
+/* Dónde está todo en el instante t (ms). Solo depende de t: nunca puede dar saltos */
+function armPath(f, t) {
+  const { hit, u, n, side, start, hover, to, rest, reach, style } = f;
+  const a = hit * reach, b = a + (reach ? hit * 0.08 : 0), c = hit * 0.80, d = hit * 0.89;
+  const seg = (x, y) => clamp((t - x) / (y - x), 0, 1);
+  const between = (p, q, k) => ({ x: mix(p.x, q.x, k), y: mix(p.y, q.y, k) });
+  let p, z, wind = 0, frame, carry = 0;
+  if (t < a) {                                    // alarga la mano hacia la ficha
+    const k = seg(0, a); p = between(rest, start, ease.out(k)); z = mix(0.5, 0, ease.inOut(k)); frame = k < 0.75 ? mix(0, 3, k / 0.75) : mix(3, 6, (k - 0.75) * 4);
+  } else if (t < b) { p = start; z = 0; frame = mix(6, 8, seg(a, b)); }
+  else if (t < c) {                               // la lleva por el aire, en curva
+    const k = seg(b, c), q = ease.inOut(k), arc = Math.sin(Math.PI * q) * 3.2 * u * style.swing;
+    p = between(start, hover, q); p.x += side.x * arc; p.y += side.y * arc;
+    z = mix(reach ? 0 : 0.5, style.lift, ease.out(k)); wind = ease.inOut(k) * 0.55; frame = 8; carry = q;
+  } else if (t < d) {                             // coge impulso
+    const k = Math.sin(seg(c, d) * Math.PI / 2); p = { x: hover.x - n.x * 1.6 * u * k, y: hover.y - n.y * 1.6 * u * k };
+    z = style.lift * (1 + 0.16 * k); wind = mix(0.55, 1, k); frame = 8; carry = 1;
+  } else if (t < hit) {                           // ¡y golpe!
+    const k = seg(d, hit), q = k * k; p = between({ x: hover.x - n.x * 1.6 * u, y: hover.y - n.y * 1.6 * u }, to, ease.out(k) * 0.4 + q * 0.6);
+    z = style.lift * 1.16 * (1 - q * k); wind = 1 - q; frame = mix(8, 5, q); carry = 1;
+  } else {
+    const s = t - hit, h = Math.min(1, s / HOLD_MS), k = ease.inOut(clamp((s - HOLD_MS) / BACK_MS, 0, 1));
+    p = between(to, rest, k); z = s < HOLD_MS ? 0.07 * Math.sin(Math.PI * h) * (1 - h) : 0.55 * Math.sin(Math.min(1, k * 1.6) * Math.PI / 2);
+    frame = s < HOLD_MS * 0.6 ? 5 : s < HOLD_MS + 90 ? mix(5, 3, (s - HOLD_MS * 0.6) / (HOLD_MS * 0.4 + 90)) : mix(3, 0, clamp((s - HOLD_MS - 90) / 200, 0, 1));
+    wind = 0.5 * Math.sin(Math.PI * k); carry = 1;
+  }
+  return { p, z, wind, frame: Math.round(frame), carry };
+}
+function armPose(f, t) {
+  const { u, n, side, edge, off, arm } = f, q = armPath(f, t);
+  const dot = (v, w) => v.x * w.x + v.y * w.y, ang = (v) => Math.atan2(v.x, -v.y), turn = side.x * -n.y + side.y * n.x;   // +1: el lado de la mano queda a la derecha
+  const grip = arm.grip[Math.max(0, q.frame - 5)], kh = 1 + 0.13 * q.z, my = 1 - 0.13 * q.wind;
+  // La muñeca se queda un poco atrás cuando la mano se mueve de lado
+  const before = armPath(f, Math.max(0, t - 45)).p, lag = clamp(dot({ x: q.p.x - before.x, y: q.p.y - before.y }, side) / u * 0.05, -0.2, 0.2);
+  const seat = ang(n);
+  let wrist = { x: q.p.x - n.x * 14 * u, y: q.p.y - n.y * 14 * u }, hand = seat, elbow, shoulder, fa;
+  for (let i = 0; i < 4; i++) {
+    const rel = { x: wrist.x - edge.x, y: wrist.y - edge.y };
+    // Hacia dónde apunta el brazo: siempre hacia la mesa y poco cruzado (el cuerpo también acompaña)
+    const lean = clamp(Math.atan2(dot(rel, side) - off, Math.max(dot(rel, n) + 34 * u, 30 * u)) * 0.55, -0.42, 0.42);
+    const dir = { x: n.x * Math.cos(lean) + side.x * Math.sin(lean), y: n.y * Math.cos(lean) + side.y * Math.sin(lean) };
+    const perp = { x: side.x * Math.cos(lean) - n.x * Math.sin(lean), y: side.y * Math.cos(lean) - n.y * Math.sin(lean) };
+    const A = UPPER_CM * u, B = FORE_CM * u, far = Math.hypot(rel.x + n.x * 22 * u - side.x * off, rel.y + n.y * 22 * u - side.y * off);
+    const d = clamp(far, 48 * u, 52 * u) - q.wind * 1.2 * u;
+    shoulder = { x: wrist.x - dir.x * d, y: wrist.y - dir.y * d };
+    const x = (d * d + A * A - B * B) / (2 * d), y = Math.sqrt(Math.max(0, A * A - x * x));
+    elbow = { x: shoulder.x + dir.x * x + perp.x * y, y: shoulder.y + dir.y * x + perp.y * y };
+    fa = { x: wrist.x - elbow.x, y: wrist.y - elbow.y };
+    const open = Math.atan2(dot(fa, side), dot(fa, n));                       // giro del antebrazo hacia su lado
+    const bent = clamp(open * 0.4 - lag, open - 0.45, open + 0.45);           // la muñeca corrige, con tope
+    hand = seat + turn * bent;
+    const gx = grip[0] * turn * u * kh, gy = grip[1] * u * kh * my;
+    wrist = { x: q.p.x - (Math.cos(hand) * gx + Math.sin(hand) * gy), y: q.p.y - (Math.sin(hand) * gx - Math.cos(hand) * gy) };
+  }
+  fa = { x: wrist.x - elbow.x, y: wrist.y - elbow.y };
+  return { ...q, wrist, elbow, shoulder, hand, kh, my, turn, fore: ang(fa), foreK: Math.hypot(fa.x, fa.y) / (FORE_CM * u), upper: ang({ x: elbow.x - shoulder.x, y: elbow.y - shoulder.y }) };
+}
+
+function drawArm(f, t) {
+  const o = armPose(f, t), { u } = f, sh = ARM.sheets[f.name];
+  if (!f.landed) {
+    const k = mix(f.k0, 1, o.carry) * (1 + 0.16 * o.z), rot = mix(f.rot0, 0, ease.inOut(clamp(o.carry * 1.25, 0, 1)));
+    f.tile.style.transform = `translate(${o.p.x}px,${o.p.y}px) rotate(${rot}deg) scale(${k})`;
+    f.tileSh.style.transform = `translate(${o.p.x + o.z * 1.9 * u + 2}px,${o.p.y + o.z * 2.9 * u + 3}px) rotate(${rot}deg) scale(${k})`;
+  }
+  if (!sh || !sh.ready) return;
+  const put = (ctx, shadow, part, frame, at, a, kx, ky) => {
+    const c = armCell(part, frame), D = shadow ? ARM.dprS : ARM.dpr;
+    ctx.setTransform(D, 0, 0, D, 0, 0); ctx.translate(at.x, at.y); ctx.rotate(a); ctx.scale(u * kx * o.turn, u * ky);
+    if (shadow) ctx.drawImage(sh.shadows[part + (frame || 0)], c.x - 2, -(c.y + c.h) - 2, c.w + 4, c.h + 4);
+    else ctx.drawImage(sh.img, c.sx, c.sy, c.w * c.ppc, c.h * c.ppc, c.x, -(c.y + c.h), c.w, c.h);
+  };
+  const all = (ctx, shadow) => {
+    const m = shadow ? 1 : 0, sx = (o.z * 1.9 * u + 3) * m, sy = (o.z * 2.9 * u + 5) * m, at = (p, k = 1) => ({ x: p.x + sx * k, y: p.y + sy * k });
+    const hand = () => put(ctx, shadow, 'hand', o.frame, at(o.wrist), o.hand, o.kh, o.kh * o.my);
+    const fore = () => put(ctx, shadow, 'fore', 0, at(o.wrist, 1.15), o.fore, 1 + 0.08 * o.z, o.foreK);
+    put(ctx, shadow, 'upper', 0, at(o.elbow, 1.4), o.upper, 1 + 0.04 * o.z, 1);
+    if (f.arm.long) { hand(); fore(); } else { fore(); hand(); }
+  };
+  all(ARM.ctxS, true); all(ARM.ctx, false);
+}
+function armStage(W, H) {
+  const layer = $('#armLayer');
+  if (!ARM.cv) {
+    ARM.cvS = document.createElement('canvas'); ARM.cvS.className = 'arm-shadows';
+    ARM.tiles = document.createElement('div');
+    ARM.cv = document.createElement('canvas');
+    ARM.ctxS = ARM.cvS.getContext('2d'); ARM.ctx = ARM.cv.getContext('2d');
+    layer.replaceChildren(ARM.cvS, ARM.tiles, ARM.cv);
+  }
+  ARM.dpr = Math.min(2, window.devicePixelRatio || 1); ARM.dprS = 0.5;
+  const size = (cv, d) => { const w = Math.ceil(W * d), h = Math.ceil(H * d); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } };
+  size(ARM.cv, ARM.dpr); size(ARM.cvS, ARM.dprS);
+}
+function armFrame() {
+  const now = performance.now();
+  [ARM.ctx, ARM.ctxS].forEach((c) => { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, c.canvas.width, c.canvas.height); });
+  ARM.list = ARM.list.filter((f) => now - f.t0 < f.hit + HOLD_MS + BACK_MS);
+  ARM.list.forEach((f) => drawArm(f, now - f.t0));
+  ARM.raf = ARM.list.length ? requestAnimationFrame(armFrame) : 0;
+}
+/* Quita todos los brazos de la pantalla */
+function clearArms() {
+  if (!ARM.cv) return;
+  cancelAnimationFrame(ARM.raf); ARM.list = []; ARM.tiles.innerHTML = ''; armFrame();
+}
+
+/* Medidas de una jugada: seat 0 abajo, 1 derecha, 2 arriba, 3 izquierda; to y from, centros de la ficha */
+function armSetup(seat, arm, W, H, tw, to, from) {
+  const n = [{ x: 0, y: -1 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 0 }][seat];      // hacia la mesa
+  const edge = [{ x: W / 2, y: H }, { x: W, y: H * 0.45 }, { x: W / 2, y: 0 }, { x: 0, y: H * 0.45 }][seat];
+  const sg = arm.left ? -1 : 1, side = { x: -n.y * sg, y: n.x * sg };        // el lado de la mano con la que juega
+  const dot = (v, w) => v.x * w.x + v.y * w.y, rel = (p) => ({ x: p.x - edge.x, y: p.y - edge.y });
+  // Píxeles por centímetro: la mano, a escala con la ficha, y que el hombro no llegue a verse
+  const u = Math.max(clamp(tw / 3.3, 8.5, 15), dot(rel(to), n) / 62);
+  const off = Math.min(6 * u, (seat % 2 ? H : W) * 0.3);
+  const lat = (dot(rel(from || to), side) + off) / 2;
+  const rest = { x: edge.x + side.x * lat - n.x * 10 * u, y: edge.y + side.y * lat - n.y * 10 * u };
+  const start = from || rest, hover = { x: mix(to.x, start.x, 0.1) - n.x * 1.5 * u, y: mix(to.y, start.y, 0.1) - n.y * 1.5 * u };
+  return { u, n, side, edge, off, to, start, hover, rest, arm, style: arm, reach: from ? 0.27 : 0 };
+}
 /* from: {x, y, w} de la ficha en la mano (solo el jugador). after(): lo que sigue tras el golpe */
 function flyTile(pi, tile, from, after) {
-  const layer = $('#armLayer'), el = $('#board .bt.flying');
+  const el = $('#board .bt.flying');
   if (!el) { UI.fly = null; after(); return; }
-  const L = layer.getBoundingClientRect(), r = el.getBoundingClientRect();
-  const W = L.width, H = L.height;
-  const vertical = r.height > r.width, tw = Math.min(r.width, r.height);   // ancho de la ficha en la mesa
+  const L = $('#armLayer').getBoundingClientRect(), r = el.getBoundingClientRect(), W = L.width, H = L.height;
+  loadArms(); armStage(W, H);
+  const vertical = r.height > r.width, tw = Math.min(r.width, r.height);     // ancho de la ficha en la mesa
   const to = { x: r.left - L.left + r.width / 2, y: r.top - L.top + r.height / 2 };
-  const seat = G.players.length === 2 ? (pi ? 2 : 0) : pi;                  // 0 abajo, 1 derecha, 2 arriba, 3 izquierda
-  const s = Math.max(0.66, Math.min(1.05, tw * 2.5 / 120));                 // la mano, a escala con la ficha
-  // El hombro queda fuera de la pantalla, en el sitio de cada jugador
-  const base = [{ x: W * 0.74, y: H + 260 }, { x: W + 320, y: to.y - 60 }, { x: W * 0.26, y: -320 }, { x: -320, y: to.y + 60 }][seat];
-  const ang = (p) => Math.atan2(p.x - base.x, base.y - p.y);
-  const back = (p, d) => { const a = ang(p); return { x: p.x - Math.sin(a) * d, y: p.y + Math.cos(a) * d }; };
-  const out = [null, { x: W + 40, y: to.y - 20 }, { x: W * 0.42, y: -60 }, { x: -40, y: to.y + 20 }][seat];
-  const start = from || out || { x: W / 2, y: H + 60 };
-  const norm = (a, ref) => { while (a - ref > Math.PI) a -= 2 * Math.PI; while (a - ref < -Math.PI) a += 2 * Math.PI; return a; };
-  const aTo = ang(to), deg = (a) => a * 180 / Math.PI;
-  const hover = back({ x: start.x + (to.x - start.x) * 0.86, y: start.y + (to.y - start.y) * 0.86 }, 14);
-
-  const mk = (cls, html, w, h) => { const d = document.createElement('div'); d.className = cls; d.style.width = w + 'px'; d.style.height = h + 'px'; d.innerHTML = html; return d; };
-  const color = G.players[pi].color, sl = SLEEVES[pi] || [color, shade(color, 0.62)];
-  const wrap = document.createElement('div'); wrap.className = 'arm-wrap';
-  const shadow = mk('arm shadow', armShadowSVG(), ARM_W, ARM_H), arm = mk('arm', armSVG(sl[0], sl[1]), ARM_W, ARM_H);
+  const seat = G.players.length === 2 ? (pi ? 2 : 0) : pi;                   // 0 abajo, 1 derecha, 2 arriba, 3 izquierda
+  const name = armOf(pi), arm = ARMS[name];
   // La ficha se dibuja como quedará en la mesa y empieza girada como estaba en la mano
-  const topVal = tile[0];
-  const shown = el.querySelector('svg').outerHTML;
-  const fly = mk('fly-tile', shown, r.width, r.height);
-  fly.style.left = -r.width / 2 + 'px'; fly.style.top = -r.height / 2 + 'px';
   const first = Number(el.dataset.first);
-  let rot0 = vertical ? (first === topVal ? 0 : 180) : (first === topVal ? 90 : -90);
-  if (!from) rot0 = 0;
-  wrap.append(shadow, fly, arm); layer.appendChild(wrap);
-
-  const hit = FLY_MS[settings.speed] || 820, total = hit + 520;
-  const reach = from ? 0.27 : 0;                    // el jugador primero alcanza la ficha
-  const T = (f) => (reach + (1 - reach) * f) * hit / total;
-  const armAt = (p, k, dx = 0, dy = 0) => `translate(${p.x + dx}px,${p.y + dy}px) rotate(${deg(norm(ang(p), aTo))}deg) scale(${s * k})`;
-  const tileAt = (p, k, rot, dx = 0, dy = 0) => `translate(${p.x + dx}px,${p.y + dy}px) rotate(${rot}deg) scale(${k})`;
-  const k0 = from ? from.w / tw : 1.1;
-  const path = [
-    { p: start, up: 1, rot: rot0, t: T(0), k: k0, e: 'cubic-bezier(.4,0,.5,1)' },
-    { p: hover, up: 1.42, rot: 0, t: T(0.80), k: 1.42, e: 'cubic-bezier(.3,0,.7,1)' },
-    { p: back(hover, 5), up: 1.5, rot: 0, t: T(0.87), k: 1.5, e: 'cubic-bezier(.7,0,1,.7)' },
-    { p: to, up: 1, rot: 0, t: T(1), k: 1, e: 'linear' },
-  ];
-  const lift = (up) => [(up - 1) * 46 + 3, (up - 1) * 80 + 5];
-  const kArm = [], kSh = [];
-  const add = (p, up, t, e) => { const [dx, dy] = lift(up); kArm.push({ transform: armAt(p, up), offset: t, easing: e }); kSh.push({ transform: armAt(p, 1, dx, dy), offset: t, easing: e }); };
-  if (from) add(back(start, H - start.y + 90), 1.15, 0, 'cubic-bezier(.2,.7,.4,1)');
-  path.forEach((q) => add(q.p, q.up, q.t, q.e));
-  add(to, 1, (hit + 130) / total, 'cubic-bezier(.5,0,.8,.5)');
-  add(back(to, Math.hypot(W, H) * 0.95), 1.2, 1, 'linear');
-  const kTile = path.map((q) => ({ transform: tileAt(q.p, q.k, q.rot), offset: q.t, easing: q.e }));
-  if (from) kTile.unshift({ transform: tileAt(start, k0, rot0), offset: 0 });
-  kTile.push({ transform: tileAt(to, 1, 0), offset: 1 });
-  const opt = { duration: total, fill: 'both' };
-  arm.animate(kArm, opt); shadow.animate(kSh, opt); fly.animate(kTile, opt);
-
+  const rot0 = !from ? 0 : vertical ? (first === tile[0] ? 0 : 180) : (first === tile[0] ? 90 : -90);
+  const box = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.style.cssText = `width:${r.width}px;height:${r.height}px;left:${-r.width / 2}px;top:${-r.height / 2}px`; d.innerHTML = html; ARM.tiles.appendChild(d); return d; };
   const f = UI.fly;
-  Object.assign(f, { game: G, round: G.round, after, wrap });
-  f.hit = () => {
+  Object.assign(f, {
+    ...armSetup(seat, arm, W, H, tw, to, from), game: G, round: G.round, after, name, rot0,
+    k0: from ? from.w / tw : 1, hit: FLY_MS[settings.speed] || FLY_MS.normal,
+    tileSh: box('fly-shadow', ''), tile: box('fly-tile', el.querySelector('svg').outerHTML), t0: performance.now(),
+  });
+  f.land = () => {
     f.landed = true;
-    sndSlam(isDouble(tile));
-    fly.remove();
+    f.tile.remove(); f.tileSh.remove();
     const t = $('#board .bt.flying'); if (t) t.classList.remove('flying');
-    const ring = document.createElement('div'); ring.className = 'slam-ring';
+    return t;
+  };
+  f.slam = () => {
+    sndSlam(isDouble(tile));
+    const t = f.land(), ring = document.createElement('div'); ring.className = 'slam-ring';
     ring.style.cssText = `left:${to.x}px;top:${to.y}px;width:${tw * 3}px;height:${tw * 3}px`;
-    wrap.insertBefore(ring, wrap.firstChild);
-    const sh = 5;
-    $('#boardWrap').animate([{ transform: 'none' }, { transform: `translate(${sh}px,${sh}px)` }, { transform: `translate(-${sh - 1}px,-${sh - 2}px)` }, { transform: `translate(2px,2px)` }, { transform: 'none' }], { duration: 230 });
+    ARM.tiles.appendChild(ring); setTimeout(() => ring.remove(), 400);
+    $('#boardWrap').animate([{ transform: 'none' }, { transform: 'translate(5px,5px)' }, { transform: 'translate(-4px,-3px)' }, { transform: 'translate(2px,2px)' }, { transform: 'none' }], { duration: 230 });
     $$('#board .bt').forEach((b) => { if (b !== t) b.animate([{ transform: 'none' }, { transform: `scale(1.05) rotate(${(Math.random() * 3 - 1.5).toFixed(2)}deg)` }, { transform: 'none' }], { duration: 190 }); });
   };
-  f.t1 = setTimeout(f.hit, hit);
-  f.t2 = setTimeout(() => { if (UI.fly === f) { UI.fly = null; if (G === f.game && G.round === f.round) after(); } }, hit + 260);
-  setTimeout(() => wrap.remove(), total + 40);
+  f.t1 = setTimeout(f.slam, f.hit);
+  f.t2 = setTimeout(() => { if (UI.fly === f) { UI.fly = null; if (G === f.game && G.round === f.round) after(); } }, f.hit + 380);
+  ARM.list.push(f);
+  if (!ARM.raf) armFrame();
 }
 /* Termina ya la jugada en curso (sin animación) */
 function settleFly() {
@@ -416,7 +498,8 @@ function settleFly() {
 function dropFly() {
   const f = UI.fly; if (!f) return;
   clearTimeout(f.t1); clearTimeout(f.t2); UI.fly = null;
-  if (f.wrap) f.wrap.remove();
+  if (f.land) f.land();
+  ARM.list = ARM.list.filter((x) => x !== f);
 }
 
 function doPass(pi) {
@@ -1094,8 +1177,8 @@ function openMenu() {
 /* ================= NAVEGACIÓN ================= */
 let prevScreen = 'home';
 function show(id) {
-  settleFly();
-  $('#armLayer').innerHTML = '';
+  settleFly(); clearArms();
+  if (id === 'game') loadArms();
   const cur = $('.screen.active');
   if (cur && (id === 'help' || id === 'settings')) prevScreen = cur.id;
   $$('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
