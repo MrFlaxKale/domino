@@ -268,7 +268,7 @@ function place(pi, tile, side) {
   if (!canFly()) { sndSlam(isDouble(tile)); after(); return; }
   clearTimeout(UI.timer);
   UI.animKey = null; UI.busy = true;
-  UI.fly = { key: key(tile), tile };
+  UI.fly = { key: key(tile), tile, pi, held: ht || null };
   render();
   flyTile(pi, tile, from, after);
 }
@@ -389,6 +389,7 @@ function armPose(f, t) {
 
 function drawArm(f, t) {
   const o = armPose(f, t), { u } = f, sh = ARM.sheets[f.name];
+  if (!f.taken && t >= f.grab) f.take();
   if (!f.landed) {
     const k = mix(f.k0, 1, o.carry) * (1 + 0.16 * o.z), rot = mix(f.rot0, 0, ease.inOut(clamp(o.carry * 1.25, 0, 1)));
     f.tile.style.transform = `translate(${o.p.x}px,${o.p.y}px) rotate(${rot}deg) scale(${k})`;
@@ -454,7 +455,9 @@ function armSetup(seat, arm, W, H, tw, to, from) {
 function flyTile(pi, tile, from, after) {
   const el = $('#board .bt.flying');
   if (!el) { UI.fly = null; after(); return; }
-  const L = $('#armLayer').getBoundingClientRect(), r = el.getBoundingClientRect(), W = L.width, H = L.height;
+  const L = $('#armLayer').getBoundingClientRect(), B = $('#boardWrap').getBoundingClientRect(), W = L.width, H = L.height;
+  // Su sitio definitivo en la mesa (aunque la mesa se esté deslizando)
+  const px = (k) => parseFloat(el.style[k]), r = { left: B.left + px('left'), top: B.top + px('top'), width: px('width'), height: px('height') };
   loadArms(); armStage(W, H);
   const vertical = r.height > r.width, tw = Math.min(r.width, r.height);     // ancho de la ficha en la mesa
   const to = { x: r.left - L.left + r.width / 2, y: r.top - L.top + r.height / 2 };
@@ -470,7 +473,15 @@ function flyTile(pi, tile, from, after) {
     k0: from ? from.w / tw : 1, hit: FLY_MS[settings.speed] || FLY_MS.normal,
     tileSh: box('fly-shadow', ''), tile: box('fly-tile', el.querySelector('svg').outerHTML), t0: performance.now(),
   });
+  f.grab = from ? f.hit * (f.reach + 0.08) : 0;
+  f.tile.style.visibility = f.tileSh.style.visibility = 'hidden';
+  f.take = () => {                                          // la mano la coge: deja su hueco entre las demás
+    f.taken = true;
+    f.tile.style.visibility = f.tileSh.style.visibility = 'visible';
+    if (f.held) f.held.style.visibility = 'hidden';
+  };
   f.land = () => {
+    if (!f.taken) f.take();
     f.landed = true;
     f.tile.remove(); f.tileSh.remove();
     const t = $('#board .bt.flying'); if (t) t.classList.remove('flying');
@@ -478,11 +489,12 @@ function flyTile(pi, tile, from, after) {
   };
   f.slam = () => {
     sndSlam(isDouble(tile));
-    const t = f.land(), ring = document.createElement('div'); ring.className = 'slam-ring';
+    f.land();
+    const ring = document.createElement('div'); ring.className = 'slam-ring';
     ring.style.cssText = `left:${to.x}px;top:${to.y}px;width:${tw * 3}px;height:${tw * 3}px`;
     ARM.tiles.appendChild(ring); setTimeout(() => ring.remove(), 400);
-    $('#boardWrap').animate([{ transform: 'none' }, { transform: 'translate(5px,5px)' }, { transform: 'translate(-4px,-3px)' }, { transform: 'translate(2px,2px)' }, { transform: 'none' }], { duration: 230 });
-    $$('#board .bt').forEach((b) => { if (b !== t) b.animate([{ transform: 'none' }, { transform: `scale(1.05) rotate(${(Math.random() * 3 - 1.5).toFixed(2)}deg)` }, { transform: 'none' }], { duration: 190 }); });
+    // Tiembla la mesa entera, un instante; las fichas no se mueven unas respecto a otras
+    $('#boardWrap').animate([{ transform: 'none' }, { transform: 'translate(3px,4px)' }, { transform: 'translate(-2px,-2px)' }, { transform: 'none' }], { duration: 170 });
   };
   f.t1 = setTimeout(f.slam, f.hit);
   f.t2 = setTimeout(() => { if (UI.fly === f) { UI.fly = null; if (G === f.game && G.round === f.round) after(); } }, f.hit + 380);
@@ -886,14 +898,48 @@ function boardLayout(W, ghostSides, ghostTile) {
   return { items, ghosts };
 }
 
+/* La mesa no se mueve: el tamaño y el sitio se deciden al empezar la mano, con la primera ficha en el
+   centro, y cada ficha se queda donde se puso. Para eso hay que saber de antemano cuánto ocupará la fila:
+   ancho de la mesa (en fichas) -> cuánto llega a alejarse del centro, medido simulando 1500 manos (98 %). */
+const SNAKE = {
+  montón: { 8: 9.5, 9: 8.5, 10: 7.5, 11: 7, 12: 6.5, 13: 5.5, 14: 5.5, 16: 5, 18: 5, 20: 4.5 },
+  sinMontón: { 8: 6.5, 9: 5.5, 10: 5, 11: 4.5, 12: 4.5, 13: 4.5, 14: 3.5, 16: 3, 18: 3, 20: 3 },
+  cuatro: { 8: 9.5, 9: 8.5, 10: 7.5, 11: 6.5, 12: 6.5, 13: 5.5, 14: 5, 16: 5, 18: 4.5, 20: 4.5 },
+};
+const EDGE = 8;                                             // margen de la mesa
+function chooseView(cw, ch) {
+  const need = SNAKE[G.players.length === 4 ? 'cuatro' : MODES[G.mode].pozo ? 'montón' : 'sinMontón'];
+  let best = null;
+  Object.keys(need).forEach((w) => {
+    const u = Math.min((cw - EDGE * 2) / w, (ch - EDGE * 2) / (need[w] * 2), 64);
+    if (!best || u > best.u) best = { W: Number(w), u, ox: cw / 2, oy: ch / 2 };
+  });
+  return best;
+}
+/* Solo si algo no cabe (casi nunca): la mesa entera se desliza lo justo, y deja sitio para la fila siguiente */
+function fitView(v, all, ch) {
+  const top = Math.min(...all.map((it) => it.y)), bot = Math.max(...all.map((it) => it.y + it.h)), h = bot - top;
+  if (v.oy + top * v.u >= EDGE - 3 && v.oy + bot * v.u <= ch - EDGE + 3) return v;
+  const u = Math.min(v.u, (ch - EDGE * 2) / h), spare = Math.min(ch - EDGE * 2 - h * u, 2 * u);
+  const oy = v.oy + top * u < EDGE ? EDGE + spare - top * u : ch - EDGE - spare - bot * u;
+  return Object.assign({}, v, { u, oy });
+}
+function reviewView(v, all, cw, ch) {
+  const a = (k, d) => all.map((it) => it[k] + (d ? it[d] : 0));
+  const x0 = Math.min(...a('x')), x1 = Math.max(...a('x', 'w')), y0 = Math.min(...a('y')), y1 = Math.max(...a('y', 'h'));
+  const u = Math.min((cw - EDGE * 2) / Math.max(x1 - x0, 6), (ch - EDGE * 2) / Math.max(y1 - y0, 3), 44);
+  return Object.assign({}, v, { u, ox: cw / 2 - (x0 + x1) / 2 * u, oy: ch / 2 - (y0 + y1) / 2 * u });
+}
 function renderBoard() {
   const wrap = $('#boardWrap'), board = $('#board');
   const cw = wrap.clientWidth, ch = wrap.clientHeight;
   if (!cw || !ch) return;
-  const W = Math.max(10, Math.min(16, Math.floor(cw / 36 / 2) * 2));
+  let v = UI.view;
+  if (!v || v.game !== G || v.round !== G.round || v.cw !== cw || (!G.line.length && v.ch !== ch)) {
+    v = Object.assign(chooseView(cw, ch), { game: G, round: G.round, cw, ch, fresh: true });
+  }
   const sel = UI.selected;
-  const { items, ghosts } = boardLayout(W, sel ? sel.sides : null, sel ? sel.tile : null);
-
+  const { items, ghosts } = boardLayout(v.W, sel ? sel.sides : null, sel ? sel.tile : null);
   if (!items.length && !ghosts.length) {
     let msg = '';
     if (G.phase === 'play' && G.mustPlay) {
@@ -901,17 +947,16 @@ function renderBoard() {
                          : `${G.players[G.turn].name} tiene el ${tileName(G.mustPlay)} y empieza.`;
     } else if (G.phase === 'play' && G.turn === 0) msg = 'Empiezas tú.<br>Pon la ficha que quieras.';
     board.innerHTML = `<div class="board-empty">${msg}</div>`;
-    return;
+    UI.view = v; return;
   }
-  const all = items.concat(ghosts);
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  all.forEach((it) => { x0 = Math.min(x0, it.x); y0 = Math.min(y0, it.y); x1 = Math.max(x1, it.x + it.w); y1 = Math.max(y1, it.y + it.h); });
-  // Si aún hay pocas fichas, reservamos el ancho completo para que no "salten" de tamaño
-  const bw = Math.max(x1 - x0, 6), bh = Math.max(y1 - y0, 3);
-  const pad = $('#game').classList.contains('four') ? 8 : 14;
-  const u = Math.min((cw - pad * 2) / Math.max(bw, W * 0.75), (ch - pad * 2) / bh, 64);
-  const ox = (cw - (x1 - x0) * u) / 2 - x0 * u;
-  const oy = (ch - (y1 - y0) * u) / 2 - y0 * u;
+  const all = items.concat(ghosts), old = v;
+  v = G.phase !== 'play' && UI.reviewing ? reviewView(v, all, cw, ch) : fitView(v, all, ch);
+  if (v !== old && !old.fresh && (Math.abs(v.u - old.u) > 0.01 || Math.abs(v.ox - old.ox) + Math.abs(v.oy - old.oy) > 0.5)) {
+    const k = old.u / v.u;
+    board.animate([{ transform: `translate(${old.ox - v.ox * k}px,${old.oy - v.oy * k}px) scale(${k})` }, { transform: 'none' }], { duration: 480, easing: 'ease-in-out' });
+  }
+  v.fresh = false; UI.view = v;
+  const { u, ox, oy } = v;
   let html = '';
   for (const it of items) {
     const cls = ['bt'];
@@ -919,7 +964,7 @@ function renderBoard() {
     if (it.key === G.lastKey) cls.push('last', G.lastBy === 0 ? 'mine' : 'other');
     if (UI.fly && !UI.fly.landed && UI.fly.key === it.key) cls.push('flying');
     if (it.key === UI.animKey) cls.push('new');
-    html += `<div class="${cls.join(' ')}" data-first="${it.vals[0]}" style="left:${ox + it.x * u}px;top:${oy + it.y * u}px;width:${it.w * u}px;height:${it.h * u}px">${tileSVG(it.vals[0], it.vals[1], it.v)}</div>`;
+    html += `<div class="${cls.join(' ')}" data-key="${it.key}" data-first="${it.vals[0]}" style="left:${ox + it.x * u}px;top:${oy + it.y * u}px;width:${it.w * u}px;height:${it.h * u}px">${tileSVG(it.vals[0], it.vals[1], it.v)}</div>`;
   }
   for (const g of ghosts) {
     html += `<div class="slot" data-side="${g.side}" style="left:${ox + g.x * u}px;top:${oy + g.y * u}px;width:${g.w * u}px;height:${g.h * u}px"><span>+</span></div>`;
@@ -927,8 +972,6 @@ function renderBoard() {
   board.innerHTML = html;
   UI.animKey = null;
 }
-
-/* ================= PANTALLA DE JUEGO ================= */
 function render() {
   if (!G || !$('#game').classList.contains('active')) return;
   // El tablero se dibuja al final: necesita saber cuánto espacio dejan la mano y los botones
@@ -958,10 +1001,10 @@ function renderOpponents() {
     const turn = G.phase === 'play' && G.turn === i;
     const n = p.hand.length;
     const b = UI.bubbles[i];
-    return `<div class="opp${turn ? ' turn' : ''} wide${G.phase !== 'play' && n ? ' shown' : ''}">
+    return `<div class="opp${turn ? ' turn' : ''} wide${G.phase !== 'play' && UI.reviewing && n ? ' shown' : ''}">
       <div class="who"><span class="avatar" style="background:${p.color}">${p.name[0]}</span>${p.name}${turn ? '<span class="thinking"><i></i><i></i><i></i></span>' : ''}</div>
       ${teams && p.team === G.players[0].team ? '<span class="tag">Tu pareja</span>' : ''}
-      ${G.phase === 'play'
+      ${G.phase === 'play' || !UI.reviewing
         ? `<div class="backs">${'<i></i>'.repeat(Math.min(n, 9))}</div>
            <div class="count">${n} ${n === 1 ? 'ficha' : 'fichas'}</div>`
         : `<div class="open">${p.hand.map((t) => tileSVG(t[0], t[1], true)).join('') || '¡Sin fichas!'}</div>
@@ -978,7 +1021,7 @@ function sideHTML(i, where) {
   const turn = G.phase === 'play' && G.turn === i;
   const n = p.hand.length;
   const b = UI.bubbles[i];
-  const body = G.phase === 'play'
+  const body = G.phase === 'play' || !UI.reviewing
     ? `<div class="sbacks">${'<i></i>'.repeat(Math.min(n, 9))}</div><div class="snum">${n}</div>`
     : `<div class="sopen">${p.hand.map((t) => tileSVG(t[0], t[1], true)).join('')}</div><div class="snum">${handPips(p)}<small>pts</small></div>`;
   return `<div class="sopp ${where}${turn ? ' turn' : ''}">
@@ -1036,6 +1079,7 @@ function renderActions() {
   const a = $('#actions');
   const myTurn = G.phase === 'play' && G.turn === 0 && !UI.busy;
   a.classList.toggle('final', G.phase === 'gameEnd' && UI.reviewing);
+  $('#statusRow').classList.toggle('review', G.phase !== 'play' && UI.reviewing);
   if (G.phase !== 'play' && UI.reviewing) {
     a.innerHTML = G.phase === 'gameEnd'
       ? `<button class="btn primary" data-act="again">Jugar otra partida</button><button class="btn" data-act="summary">Resultado</button><button class="btn" data-act="home">Ir al inicio</button>`
@@ -1045,51 +1089,75 @@ function renderActions() {
       ? ''
       : `<button class="btn primary" data-act="pass">Paso</button>`;
   } else if (myTurn && UI.selected) {
-    a.innerHTML = `<button class="btn" data-act="cancel">Cambiar de ficha</button>`;
+    a.innerHTML = `<button class="btn" data-act="cancel">Cambiar</button>`;
   } else a.innerHTML = '';
+  $('#statusRow').classList.toggle('has-act', !!a.innerHTML);
 }
 
+/* Tamaño de las fichas de la mano y cuántas caben por fila */
+function handSize(n, cw, review) {
+  const gap = 8;
+  if (review) {
+    // Mirando la mesa: la mano usa solo el sitio que sobra tras dejar un buen hueco para la mesa
+    const used = ['.topbar', '#opponents', '#statusRow'].reduce((h, q) => h + $('#game ' + q).offsetHeight, 0);
+    const free = $('#game').clientHeight - used - 40 - Math.max(150, window.innerHeight * 0.32);
+    let best = { tw: 14, per: Math.max(1, n) };
+    for (let r = 1; r <= 3; r++) {
+      const per = Math.max(1, Math.ceil(n / r));
+      const tw = Math.min(72, Math.floor((cw - gap * (per - 1) - 8) / per), Math.floor((free - gap * (r - 1)) / (2 * r)));
+      if (tw > best.tw) best = { tw, per };
+    }
+    return best;
+  }
+  // Grande: dos filas, para que las fichas se vean mucho más grandes. Se calcula siempre para 7 fichas o más
+  const m = Math.max(7, n);
+  const per = settings.big ? Math.max(4, Math.min(7, Math.ceil(m / 2))) : (m <= 8 ? m : Math.min(10, Math.ceil(m / 2)));
+  const rows = Math.ceil(m / per);
+  const share = !settings.big && rows > 1 ? 0.28 : 0.36;   // parte de la pantalla que puede ocupar la mano
+  const byHeight = Math.floor((window.innerHeight * share - 22 - gap * (rows - 1)) / (2 * rows));
+  return { tw: Math.max(30, Math.min(72, byHeight, Math.floor((cw - gap * (per - 1) - 8) / per))), per };
+}
+/* La mano se reparte al recibir fichas y ya no se toca: al poner una queda su hueco,
+   y las de su fila se acercan despacio hasta cerrarlo. */
 function renderHand() {
   renderActions();
-  const hand = $('#hand');
-  const me = G.players[0];
-  const myTurn = G.phase === 'play' && G.turn === 0 && !UI.busy;
-  const n = me.hand.length;
-  const cw = hand.clientWidth || window.innerWidth - 16;
-  // Grande: la mano ocupa dos filas para que las fichas se vean mucho más grandes
-  const perRow = settings.big ? Math.max(4, Math.min(7, Math.ceil(n / 2)))
-                              : (n <= 7 ? Math.max(n, 5) : Math.min(10, Math.ceil(n / 2)));
-  const gap = 8;
-  // En pantallas bajas limitamos el tamaño para que quepan todas las filas y quede sitio para la mesa
-  const rows = Math.ceil(n / perRow) || 1;
-  const maxByHeight = Math.floor((window.innerHeight * 0.40 - 30 - 8 * (rows - 1)) / (2 * rows));
-  let tw = Math.max(30, Math.min(72, maxByHeight, Math.floor((cw - gap * (perRow - 1) - 8) / perRow)));
+  const hand = $('#hand'), me = G.players[0];
   const review = G.phase !== 'play' && UI.reviewing;
+  const myTurn = G.phase === 'play' && G.turn === 0 && !UI.busy;
   hand.classList.toggle('review', review);
-  if (review && n) {
-    // Mirando la mesa: la mano usa solo el sitio que sobra tras dejar un buen hueco para la mesa
-    const used = ['.topbar', '#opponents', '#status', '#actions'].reduce((h, q) => h + $('#game ' + q).offsetHeight, 0);
-    const free = $('#game').clientHeight - used - 40 - Math.max(150, window.innerHeight * 0.32);
-    let best = 14;
-    for (let r = 1; r <= 3; r++) {
-      const per = Math.ceil(n / r);
-      best = Math.max(best, Math.min(Math.floor((cw - gap * (per - 1) - 8) / per), Math.floor((free - gap * (r - 1)) / (2 * r))));
-    }
-    tw = Math.min(tw, best);
-  }
   hand.classList.toggle('myturn', myTurn);
-  hand.innerHTML = me.hand.map((t) => {
-    const k = key(t);
-    const ok = myTurn && movesFor(t).length > 0;
-    const cls = ['ht', ok ? 'ok' : 'no'];
-    if (UI.selected && UI.selected.key === k) cls.push('sel');
-    if (UI.freshKey === k) cls.push('fresh');
-    return `<button class="${cls.join(' ')}" data-key="${k}" style="width:${tw}px;height:${tw * 2}px" aria-label="Ficha ${t[0]} y ${t[1]}">${tileSVG(t[0], t[1], true)}</button>`;
-  }).join('');
+  if (UI.fly && UI.fly.pi === 0) return;                    // quieta hasta que la ficha esté en la mesa
+  const cw = hand.clientWidth || window.innerWidth - 16;
+  const keys = me.hand.map(key), sig = [cw, window.innerHeight, settings.big, settings.colors, review].join();
+  let v = UI.hand;
+  if (!(v && v.game === G && v.round === G.round && v.sig === sig && keys.every((k) => v.rows.some((r) => r.includes(k))))) {
+    const { tw, per } = handSize(keys.length, cw, review), rows = [];
+    for (let i = 0; i < keys.length || !i; i += per) rows.push(keys.slice(i, i + per));
+    v = UI.hand = { game: G, round: G.round, sig, rows };
+    hand.innerHTML = rows.map((row) => `<div class="hrow" style="height:${tw * 2}px">${row.map((k) => {
+      const t = me.hand.find((h) => key(h) === k);
+      return `<button class="ht${UI.freshKey === k ? ' fresh' : ''}" data-key="${k}" style="width:${tw}px;height:${tw * 2}px" aria-label="Ficha ${t[0]} y ${t[1]}">${tileSVG(t[0], t[1], true)}</button>`;
+    }).join('')}</div>`).join('');
+  } else if (v.rows.flat().length !== keys.length) {
+    const all = [...hand.querySelectorAll('.ht')], stay = all.filter((b) => keys.includes(b.dataset.key));
+    const before = stay.map((b) => b.getBoundingClientRect());
+    all.forEach((b) => { if (!stay.includes(b)) b.remove(); });
+    v.rows = v.rows.map((r) => r.filter((k) => keys.includes(k)));
+    while (v.rows.length > 1 && !v.rows[0].length) { v.rows.shift(); hand.firstElementChild.remove(); }
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      stay.forEach((b, i) => {
+        const now = b.getBoundingClientRect(), dx = before[i].left - now.left, dy = before[i].top - now.top;
+        if (Math.abs(dx) + Math.abs(dy) > 0.5) b.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.45,0,.25,1)' });
+      });
+    }
+  }
   UI.freshKey = null;
+  hand.querySelectorAll('.ht').forEach((b) => {
+    const t = me.hand.find((h) => key(h) === b.dataset.key), ok = myTurn && movesFor(t).length > 0;
+    b.classList.toggle('ok', ok); b.classList.toggle('no', !ok);
+    b.classList.toggle('sel', !!UI.selected && UI.selected.key === b.dataset.key);
+  });
 }
-
-/* ================= TOQUES DEL JUGADOR ================= */
 function onHandTap(e) {
   const btn = e.target.closest('.ht'); if (!btn || !G) return;
   audio();
