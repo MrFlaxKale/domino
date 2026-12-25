@@ -81,6 +81,7 @@ function injectDefs() {
   d.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <linearGradient id="gIvory" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffef8"/><stop offset="1" stop-color="#eee4c8"/></linearGradient>
     <linearGradient id="gBack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffef9"/><stop offset="1" stop-color="#e6dcc0"/></linearGradient>
+    <linearGradient id="gSkin" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="160" y2="120"><stop offset="0" stop-color="#f3c39c"/><stop offset="1" stop-color="#d99a6c"/></linearGradient>
     <radialGradient id="gPin"><stop offset="0" stop-color="#fbeeb5"/><stop offset="1" stop-color="#9a7726"/></radialGradient>
   </defs></svg>`;
   document.body.appendChild(d.firstChild);
@@ -96,21 +97,33 @@ function audio() {
     return AC;
   } catch (e) { return null; }
 }
-function sndClack() {
-  const c = audio(); if (!c) return;
-  const t = c.currentTime;
-  const len = Math.floor(c.sampleRate * 0.06);
-  const buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 5);
-  const src = c.createBufferSource(); src.buffer = buf;
-  const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 1.4;
-  const g = c.createGain(); g.gain.value = 1.1;
-  src.connect(f); f.connect(g); g.connect(c.destination); src.start(t);
-  const o = c.createOscillator(), og = c.createGain();
-  o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(80, t + 0.08);
-  og.gain.setValueAtTime(0.3, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-  o.connect(og); og.connect(c.destination); o.start(t); o.stop(t + 0.14);
+/* Golpe seco de la ficha contra la mesa: chasquido + cuerpo de madera + grave + rebote */
+function buildSlam(c, t, dest, strong) {
+  const out = c.createGain(); out.gain.value = strong ? 1 : 0.85;
+  const comp = c.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 6; comp.attack.value = 0.001; comp.release.value = 0.12;
+  const post = c.createGain(); post.gain.value = 2.3;
+  out.connect(comp); comp.connect(post); post.connect(dest);
+  const noise = (at, len, freq, q, vol, pow) => {
+    const n = Math.floor(c.sampleRate * len), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, pow);
+    const src = c.createBufferSource(); src.buffer = buf;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+    const g = c.createGain(); g.gain.value = vol;
+    src.connect(f); f.connect(g); g.connect(out); src.start(t + at);
+  };
+  const tone = (at, f0, f1, len, vol, type) => {
+    const o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine';
+    o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + len * 0.7);
+    g.gain.setValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(0.001, t + at + len);
+    o.connect(g); g.connect(out); o.start(t + at); o.stop(t + at + len + 0.02);
+  };
+  noise(0, 0.045, 2700, 1.1, 1.9, 4);        // chasquido
+  noise(0, 0.11, 620, 1.3, 1.5, 3);          // madera
+  tone(0, 185, 62, 0.2, 0.75);               // grave de la mesa
+  tone(0, 430, 300, 0.09, 0.35, 'triangle'); // cuerpo de la ficha
+  noise(0.075, 0.03, 3100, 1.5, 0.45, 4);    // pequeño rebote
 }
+function sndSlam(strong) { const c = audio(); if (c) buildSlam(c, c.currentTime, c.destination, strong); }
 function sndNotes(freqs, step = 0.13, dur = 0.35, vol = 0.18, type = 'sine') {
   const c = audio(); if (!c) return;
   freqs.forEach((fq, i) => {
@@ -189,7 +202,8 @@ function newRound() {
   G.pozo = m.pozo ? set : [];
   G.pozoPos = pilePositions(G.pozo.length);
   G.pileAll = G.pozoPos.map((p) => Object.assign({}, p));
-  G.line = []; G.origin = 0; G.passes = 0; G.lastKey = null;
+  dropFly();
+  G.line = []; G.origin = 0; G.passes = 0; G.lastKey = null; G.lastBy = null;
   G.passedOn = G.players.map(() => []);
   G.round++; G.phase = 'play'; G.result = null;
   UI.selected = null; UI.bubbles = {}; UI.freshKey = null; UI.reviewing = false;
@@ -235,7 +249,14 @@ function resultingEnds(mv) {
 function place(pi, tile, side) {
   const p = G.players[pi];
   const idx = p.hand.findIndex((t) => key(t) === key(tile));
-  if (idx < 0) return;
+  if (idx < 0 || UI.fly) return;
+  // Dónde está la ficha en la mano, para que el brazo la coja de ahí
+  let from = null;
+  const ht = pi === 0 && $(`#hand .ht[data-key="${key(tile)}"]`);
+  if (ht && canFly()) {
+    const r = ht.getBoundingClientRect(), L = $('#armLayer').getBoundingClientRect();
+    from = { x: r.left - L.left + r.width / 2, y: r.top - L.top + r.height / 2, w: r.width };
+  }
   p.hand.splice(idx, 1);
   const [a, b] = tile;
   if (side === 'C' || !G.line.length) { G.line = [[a, b]]; G.origin = 0; }
@@ -243,9 +264,159 @@ function place(pi, tile, side) {
   else { const e = G.line[G.line.length - 1][1]; G.line.push(a === e ? [a, b] : [b, a]); }
   G.lastKey = key(tile); UI.animKey = key(tile);
   G.mustPlay = null; G.passes = 0; UI.selected = null;
-  sndClack();
-  if (!p.hand.length) { endRound('domino', pi); return; }
-  nextTurn();
+  G.lastBy = pi;
+  const after = () => { if (!p.hand.length) endRound('domino', pi); else nextTurn(); };
+  if (!canFly()) { sndSlam(isDouble(tile)); after(); return; }
+  clearTimeout(UI.timer);
+  UI.animKey = null; UI.busy = true;
+  UI.fly = { key: key(tile), tile };
+  render();
+  flyTile(pi, tile, from, after);
+}
+
+/* ================= EL BRAZO QUE PONE LA FICHA ================= */
+/* Visto desde arriba: un brazo coge la ficha, la levanta y la planta de golpe en la mesa.
+   La jugada ya está decidida cuando empieza; si algo la interrumpe (menú, cambiar de app…),
+   settleFly() la termina al instante para que la partida nunca se quede a medias. */
+const ARM_W = 220, ARM_H = 1700, GRIP = { x: 95, y: 27 };   // GRIP: punto de la mano que queda sobre el centro de la ficha
+const FLY_MS = { lenta: 1000, normal: 820, rapida: 480 };   // desde que aparece el brazo hasta el golpe
+const SLEEVES = [['#f4efe2', '#d8cfb8'], null, null, null];
+function shade(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((c) => Math.max(0, Math.min(255, Math.round(c * k))).toString(16).padStart(2, '0')).join('');
+}
+const HAND = {
+  palm: 'M56 122 C52 150 57 178 66 202 L71 262 L137 262 L142 204 C153 178 157 152 154 128 C150 108 122 101 104 103 C82 103 60 106 56 122 Z',
+  thumb: 'M68 190 C46 172 37 146 47 112',
+  fingers: [['M69 126 C62 102 63 80 70 55', 24], ['M96 120 C95 92 96 64 98 38', 25], ['M122 123 C127 100 128 78 125 54', 23.5], ['M144 133 C152 116 153 101 150 85', 20]],
+};
+function armSVG(sleeve, dark) {
+  const f = HAND.fingers, line = '#7a4a2c';
+  return `<svg viewBox="0 0 ${ARM_W} ${ARM_H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="${HAND.thumb}" stroke="${line}" stroke-width="32"/>
+    <path d="${HAND.palm}" fill="${line}" stroke="${line}" stroke-width="5"/>
+    <path d="${HAND.thumb}" stroke="url(#gSkin)" stroke-width="27"/>
+    ${[3, 2, 0, 1].map((i) => `<path d="${f[i][0]}" stroke="${line}" stroke-width="${f[i][1] + 5}"/><path d="${f[i][0]}" stroke="url(#gSkin)" stroke-width="${f[i][1]}"/>`).join('')}
+    <path d="${HAND.palm}" fill="url(#gSkin)"/>
+    <g stroke="#a86b45" stroke-width="2.2" opacity=".75">
+      <path d="M83 124 C82 112 82 104 83 96"/><path d="M109 122 C109 110 109 102 109 94"/><path d="M132 127 C134 116 134 108 133 101"/>
+      <path d="M60 160 C66 168 70 178 71 190"/>
+    </g>
+    <g stroke="#b97b53" stroke-width="2" opacity=".7">
+      <path d="M57 90 q7 -4 14 0"/><path d="M89 78 q7 -4 14 0"/><path d="M120 90 q7 -4 13 0"/><path d="M146 109 q5 -3 11 0"/>
+      <path d="M61 126 q8 -6 16 0"/><path d="M89 119 q8 -6 16 0"/><path d="M115 123 q7 -6 15 0"/><path d="M137 133 q6 -5 12 0"/>
+      <path d="M36 142 q7 -5 14 -2"/>
+    </g>
+    <g stroke="#ffe3cc" stroke-width="5" opacity=".45"><path d="M67 112 C64 98 64 86 67 74"/><path d="M93 104 C92 88 93 72 95 58"/><path d="M121 108 C124 96 124 84 123 74"/></g>
+    <g fill="#fbe3d6" stroke="#b9805c" stroke-width="1.6">
+      <ellipse cx="70.8" cy="52" rx="6.6" ry="8.2" transform="rotate(12 70.8 52)"/><ellipse cx="98" cy="35" rx="7.4" ry="9"/>
+      <ellipse cx="124.6" cy="51" rx="6.5" ry="8.2" transform="rotate(-6 124.6 51)"/><ellipse cx="149.6" cy="82" rx="5.4" ry="6.8" transform="rotate(-10 149.6 82)"/>
+      <ellipse cx="47.5" cy="109" rx="7" ry="8.6" transform="rotate(16 47.5 109)"/>
+    </g></g>
+    <path d="M50 300 L36 ${ARM_H} L180 ${ARM_H} L160 300 Z" fill="${sleeve}" stroke="${dark}" stroke-width="4"/>
+    <path d="M62 330 C70 420 60 520 58 700 M146 340 C140 430 152 560 156 760 M104 340 C98 400 110 460 104 560" fill="none" stroke="${dark}" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+    <rect x="50" y="246" width="110" height="62" rx="13" fill="${sleeve}" stroke="${dark}" stroke-width="4"/>
+    <path d="M58 256 H152 M58 298 H152" stroke="${dark}" stroke-width="2" stroke-dasharray="6 5" opacity=".8"/>
+    <circle cx="142" cy="277" r="6" fill="#fff8e6" stroke="${dark}" stroke-width="2"/>
+  </svg>`;
+}
+function armShadowSVG() {
+  return `<svg viewBox="0 0 ${ARM_W} ${ARM_H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="none" stroke="#04140b" stroke-linecap="round">
+    <path d="${HAND.thumb}" stroke-width="32"/>${HAND.fingers.map(([d, w]) => `<path d="${d}" stroke-width="${w + 5}"/>`).join('')}
+    <path d="${HAND.palm}" fill="#04140b" stroke-width="5"/><path d="M50 250 L36 ${ARM_H} L180 ${ARM_H} L160 250 Z" fill="#04140b" stroke-width="4"/></g></svg>`;
+}
+
+function canFly() {
+  return $('#game').classList.contains('active') && document.visibilityState === 'visible' && !!Element.prototype.animate
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+/* from: {x, y, w} de la ficha en la mano (solo el jugador). after(): lo que sigue tras el golpe */
+function flyTile(pi, tile, from, after) {
+  const layer = $('#armLayer'), el = $('#board .bt.flying');
+  if (!el) { UI.fly = null; after(); return; }
+  const L = layer.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const W = L.width, H = L.height;
+  const vertical = r.height > r.width, tw = Math.min(r.width, r.height);   // ancho de la ficha en la mesa
+  const to = { x: r.left - L.left + r.width / 2, y: r.top - L.top + r.height / 2 };
+  const seat = G.players.length === 2 ? (pi ? 2 : 0) : pi;                  // 0 abajo, 1 derecha, 2 arriba, 3 izquierda
+  const s = Math.max(0.66, Math.min(1.05, tw * 2.5 / 120));                 // la mano, a escala con la ficha
+  // El hombro queda fuera de la pantalla, en el sitio de cada jugador
+  const base = [{ x: W * 0.74, y: H + 260 }, { x: W + 320, y: to.y - 60 }, { x: W * 0.26, y: -320 }, { x: -320, y: to.y + 60 }][seat];
+  const ang = (p) => Math.atan2(p.x - base.x, base.y - p.y);
+  const back = (p, d) => { const a = ang(p); return { x: p.x - Math.sin(a) * d, y: p.y + Math.cos(a) * d }; };
+  const out = [null, { x: W + 40, y: to.y - 20 }, { x: W * 0.42, y: -60 }, { x: -40, y: to.y + 20 }][seat];
+  const start = from || out || { x: W / 2, y: H + 60 };
+  const norm = (a, ref) => { while (a - ref > Math.PI) a -= 2 * Math.PI; while (a - ref < -Math.PI) a += 2 * Math.PI; return a; };
+  const aTo = ang(to), deg = (a) => a * 180 / Math.PI;
+  const hover = back({ x: start.x + (to.x - start.x) * 0.86, y: start.y + (to.y - start.y) * 0.86 }, 14);
+
+  const mk = (cls, html, w, h) => { const d = document.createElement('div'); d.className = cls; d.style.width = w + 'px'; d.style.height = h + 'px'; d.innerHTML = html; return d; };
+  const color = G.players[pi].color, sl = SLEEVES[pi] || [color, shade(color, 0.62)];
+  const wrap = document.createElement('div'); wrap.className = 'arm-wrap';
+  const shadow = mk('arm shadow', armShadowSVG(), ARM_W, ARM_H), arm = mk('arm', armSVG(sl[0], sl[1]), ARM_W, ARM_H);
+  // La ficha se dibuja como quedará en la mesa y empieza girada como estaba en la mano
+  const topVal = tile[0];
+  const shown = el.querySelector('svg').outerHTML;
+  const fly = mk('fly-tile', shown, r.width, r.height);
+  fly.style.left = -r.width / 2 + 'px'; fly.style.top = -r.height / 2 + 'px';
+  const first = Number(el.dataset.first);
+  let rot0 = vertical ? (first === topVal ? 0 : 180) : (first === topVal ? 90 : -90);
+  if (!from) rot0 = 0;
+  wrap.append(shadow, fly, arm); layer.appendChild(wrap);
+
+  const hit = FLY_MS[settings.speed] || 820, total = hit + 520;
+  const reach = from ? 0.27 : 0;                    // el jugador primero alcanza la ficha
+  const T = (f) => (reach + (1 - reach) * f) * hit / total;
+  const armAt = (p, k, dx = 0, dy = 0) => `translate(${p.x + dx}px,${p.y + dy}px) rotate(${deg(norm(ang(p), aTo))}deg) scale(${s * k})`;
+  const tileAt = (p, k, rot, dx = 0, dy = 0) => `translate(${p.x + dx}px,${p.y + dy}px) rotate(${rot}deg) scale(${k})`;
+  const k0 = from ? from.w / tw : 1.1;
+  const path = [
+    { p: start, up: 1, rot: rot0, t: T(0), k: k0, e: 'cubic-bezier(.4,0,.5,1)' },
+    { p: hover, up: 1.42, rot: 0, t: T(0.80), k: 1.42, e: 'cubic-bezier(.3,0,.7,1)' },
+    { p: back(hover, 5), up: 1.5, rot: 0, t: T(0.87), k: 1.5, e: 'cubic-bezier(.7,0,1,.7)' },
+    { p: to, up: 1, rot: 0, t: T(1), k: 1, e: 'linear' },
+  ];
+  const lift = (up) => [(up - 1) * 46 + 3, (up - 1) * 80 + 5];
+  const kArm = [], kSh = [];
+  const add = (p, up, t, e) => { const [dx, dy] = lift(up); kArm.push({ transform: armAt(p, up), offset: t, easing: e }); kSh.push({ transform: armAt(p, 1, dx, dy), offset: t, easing: e }); };
+  if (from) add(back(start, H - start.y + 90), 1.15, 0, 'cubic-bezier(.2,.7,.4,1)');
+  path.forEach((q) => add(q.p, q.up, q.t, q.e));
+  add(to, 1, (hit + 130) / total, 'cubic-bezier(.5,0,.8,.5)');
+  add(back(to, Math.hypot(W, H) * 0.95), 1.2, 1, 'linear');
+  const kTile = path.map((q) => ({ transform: tileAt(q.p, q.k, q.rot), offset: q.t, easing: q.e }));
+  if (from) kTile.unshift({ transform: tileAt(start, k0, rot0), offset: 0 });
+  kTile.push({ transform: tileAt(to, 1, 0), offset: 1 });
+  const opt = { duration: total, fill: 'both' };
+  arm.animate(kArm, opt); shadow.animate(kSh, opt); fly.animate(kTile, opt);
+
+  const f = UI.fly;
+  Object.assign(f, { game: G, round: G.round, after, wrap });
+  f.hit = () => {
+    f.landed = true;
+    sndSlam(isDouble(tile));
+    fly.remove();
+    const t = $('#board .bt.flying'); if (t) t.classList.remove('flying');
+    const ring = document.createElement('div'); ring.className = 'slam-ring';
+    ring.style.cssText = `left:${to.x}px;top:${to.y}px;width:${tw * 3}px;height:${tw * 3}px`;
+    wrap.insertBefore(ring, wrap.firstChild);
+    const sh = 5;
+    $('#boardWrap').animate([{ transform: 'none' }, { transform: `translate(${sh}px,${sh}px)` }, { transform: `translate(-${sh - 1}px,-${sh - 2}px)` }, { transform: `translate(2px,2px)` }, { transform: 'none' }], { duration: 230 });
+    $$('#board .bt').forEach((b) => { if (b !== t) b.animate([{ transform: 'none' }, { transform: `scale(1.05) rotate(${(Math.random() * 3 - 1.5).toFixed(2)}deg)` }, { transform: 'none' }], { duration: 190 }); });
+  };
+  f.t1 = setTimeout(f.hit, hit);
+  f.t2 = setTimeout(() => { if (UI.fly === f) { UI.fly = null; if (G === f.game && G.round === f.round) after(); } }, hit + 260);
+  setTimeout(() => wrap.remove(), total + 40);
+}
+/* Termina ya la jugada en curso (sin animación) */
+function settleFly() {
+  const f = UI.fly; if (!f) return;
+  dropFly();
+  if (f.after && G && G === f.game && G.round === f.round) f.after();
+}
+function dropFly() {
+  const f = UI.fly; if (!f) return;
+  clearTimeout(f.t1); clearTimeout(f.t2); UI.fly = null;
+  if (f.wrap) f.wrap.remove();
 }
 
 function doPass(pi) {
@@ -266,7 +437,7 @@ function clearTimers() { clearTimeout(UI.timer); clearTimeout(UI.roundTimer); UI
 
 function schedule() {
   clearTimeout(UI.timer);
-  if (!G || G.phase !== 'play' || !$('#game').classList.contains('active')) return;
+  if (!G || G.phase !== 'play' || UI.fly || !$('#game').classList.contains('active')) return;
   const p = G.players[G.turn];
   if (p.human) {
     UI.busy = false;
@@ -274,7 +445,8 @@ function schedule() {
     render();
   } else {
     UI.busy = true;
-    UI.timer = setTimeout(aiTurn, SPEED_MS[settings.speed]);
+    // Parte de la espera la llena ahora el brazo, para no alargar demasiado cada vuelta
+    UI.timer = setTimeout(aiTurn, SPEED_MS[settings.speed] - (canFly() ? FLY_MS[settings.speed] * 0.6 : 0));
   }
 }
 
@@ -660,9 +832,11 @@ function renderBoard() {
   let html = '';
   for (const it of items) {
     const cls = ['bt'];
-    if (it.key === G.lastKey) cls.push('last');
+    // Última ficha: amarilla si es tuya, azul si es de otro
+    if (it.key === G.lastKey) cls.push('last', G.lastBy === 0 ? 'mine' : 'other');
+    if (UI.fly && !UI.fly.landed && UI.fly.key === it.key) cls.push('flying');
     if (it.key === UI.animKey) cls.push('new');
-    html += `<div class="${cls.join(' ')}" style="left:${ox + it.x * u}px;top:${oy + it.y * u}px;width:${it.w * u}px;height:${it.h * u}px">${tileSVG(it.vals[0], it.vals[1], it.v)}</div>`;
+    html += `<div class="${cls.join(' ')}" data-first="${it.vals[0]}" style="left:${ox + it.x * u}px;top:${oy + it.y * u}px;width:${it.w * u}px;height:${it.h * u}px">${tileSVG(it.vals[0], it.vals[1], it.v)}</div>`;
   }
   for (const g of ghosts) {
     html += `<div class="slot" data-side="${g.side}" style="left:${ox + g.x * u}px;top:${oy + g.y * u}px;width:${g.w * u}px;height:${g.h * u}px"><span>+</span></div>`;
@@ -752,6 +926,8 @@ function renderStatus() {
                    : `+${r.points} ${r.points === 1 ? 'punto' : 'puntos'} para ${forName(r.winTeam)}`;
     } else if (G.phase === 'gameEnd') txt = 'Fin de la partida';
     else txt = r && r.tie ? 'Mano cerrada' : (r && r.winner === 0 ? '¡Ganaste la mano!' : 'Fin de la mano');
+  } else if (UI.fly && G.turn === 0) {
+    txt = `Pones el ${tileName(UI.fly.tile)}`;
   } else if (G.turn === 0) {
     mine = true;
     if (UI.selected) txt = '¿Dónde la pones? Toca un ➕';
@@ -918,6 +1094,8 @@ function openMenu() {
 /* ================= NAVEGACIÓN ================= */
 let prevScreen = 'home';
 function show(id) {
+  settleFly();
+  $('#armLayer').innerHTML = '';
   const cur = $('.screen.active');
   if (cur && (id === 'help' || id === 'settings')) prevScreen = cur.id;
   $$('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
@@ -931,7 +1109,7 @@ function show(id) {
     if (G && G.phase === 'play') { render(); schedule(); }
     else if (G) { render(); showRoundDialog(); }
   } else {
-    clearTimeout(UI.timer);
+    clearTimeout(UI.timer); clearTimeout(UI.roundTimer);
   }
   if (id !== 'home') history.pushState({ s: id }, '');
 }
@@ -1009,7 +1187,7 @@ function buildSetup() {
 }
 function buildSettings() {
   seg($('#segSpeed'), [['lenta', 'Lenta'], ['normal', 'Normal'], ['rapida', 'Rápida']], settings.speed, (v) => { settings.speed = v; saveSettings(); });
-  seg($('#segSound'), [[true, 'Sí'], [false, 'No']], settings.sound, (v) => { settings.sound = v; saveSettings(); if (v) sndClack(); });
+  seg($('#segSound'), [[true, 'Sí'], [false, 'No']], settings.sound, (v) => { settings.sound = v; saveSettings(); if (v) sndSlam(); });
   const preview = () => { $('#colorPreview').innerHTML = [[1, 2], [3, 4], [5, 6]].map(([a, b]) => tileSVG(a, b, true)).join(''); };
   seg($('#segSize'), [[false, 'Normal'], [true, 'Grande']], settings.big, (v) => { settings.big = v; saveSettings(); });
   seg($('#segColors'), [[false, 'Negros'], [true, 'De colores']], settings.colors, (v) => { settings.colors = v; saveSettings(); preview(); });
@@ -1040,7 +1218,9 @@ let wakeLock = null;
 async function requestWakeLock() {
   try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) {}
 }
+window.addEventListener('pagehide', settleFly);
 document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') settleFly();
   if (document.visibilityState === 'visible' && $('#game').classList.contains('active')) requestWakeLock();
 });
 
