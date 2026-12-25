@@ -279,7 +279,11 @@ function place(pi, tile, side) {
    Aquí se mueven como un brazo de verdad: hombro, codo, muñeca y dedos.
    La jugada ya está decidida cuando empieza; si algo la interrumpe (menú, cambiar de app…),
    settleFly() la termina al instante para que la partida nunca se quede a medias. */
-const FLY_MS = { lenta: 1250, normal: 960, rapida: 560 };   // desde que aparece el brazo hasta el golpe
+const FLY_MS = { lenta: 1700, normal: 1270, rapida: 760 };  // desde que aparece el brazo hasta el golpe (los rivales, algo menos)
+/* Momentos de la jugada, en partes del total: alarga la mano, coge la ficha, la lleva, espera un instante
+   encima de su sitio, sube el antebrazo y… el golpe es el final */
+const STEPS = { mine: [0.2, 0.26, 0.61, 0.76, 0.905], other: [0, 0, 0.55, 0.72, 0.89] };
+const RAISE = 0.62;                                         // cuánto sube el antebrazo sobre el codo (radianes)
 const HOLD_MS = 170, BACK_MS = 470;                         // mano apoyada tras el golpe, y retirada
 /* grip: dónde queda el centro de la ficha respecto a la muñeca (cm), de mano plana a mano cerrada.
    long: manga larga (la mano sale de dentro). lift y swing: cuánto levanta la ficha y cuánta curva hace */
@@ -331,36 +335,35 @@ function canFly() {
 
 /* Dónde está todo en el instante t (ms). Solo depende de t: nunca puede dar saltos */
 function armPath(f, t) {
-  const { hit, u, n, side, start, hover, to, rest, reach, style } = f;
-  const a = hit * reach, b = a + (reach ? hit * 0.08 : 0), c = hit * 0.80, d = hit * 0.89;
+  const { hit, u, side, start, to, rest, reach, style } = f;
+  const [a, b, c, e, d] = STEPS[reach ? 'mine' : 'other'].map((k) => k * hit);
   const seg = (x, y) => clamp((t - x) / (y - x), 0, 1);
   const between = (p, q, k) => ({ x: mix(p.x, q.x, k), y: mix(p.y, q.y, k) });
-  let p, z, wind = 0, frame, carry = 0;
+  const low = 0.5 * style.lift;                   // altura a la que lleva la ficha
+  let p, z, up = 0, wind = 0, frame, carry = 0;
   if (t < a) {                                    // alarga la mano hacia la ficha
     const k = seg(0, a); p = between(rest, start, ease.out(k)); z = mix(0.5, 0, ease.inOut(k)); frame = k < 0.75 ? mix(0, 3, k / 0.75) : mix(3, 6, (k - 0.75) * 4);
   } else if (t < b) { p = start; z = 0; frame = mix(6, 8, seg(a, b)); }
-  else if (t < c) {                               // la lleva por el aire, en curva
-    const k = seg(b, c), q = ease.inOut(k), arc = Math.sin(Math.PI * q) * 3.2 * u * style.swing;
-    p = between(start, hover, q); p.x += side.x * arc; p.y += side.y * arc;
-    z = mix(reach ? 0 : 0.5, style.lift, ease.out(k)); wind = ease.inOut(k) * 0.55; frame = 8; carry = q;
-  } else if (t < d) {                             // coge impulso
-    const k = Math.sin(seg(c, d) * Math.PI / 2); p = { x: hover.x - n.x * 1.6 * u * k, y: hover.y - n.y * 1.6 * u * k };
-    z = style.lift * (1 + 0.16 * k); wind = mix(0.55, 1, k); frame = 8; carry = 1;
-  } else if (t < hit) {                           // ¡y golpe!
-    const k = seg(d, hit), q = k * k; p = between({ x: hover.x - n.x * 1.6 * u, y: hover.y - n.y * 1.6 * u }, to, ease.out(k) * 0.4 + q * 0.6);
-    z = style.lift * 1.16 * (1 - q * k); wind = 1 - q; frame = mix(8, 5, q); carry = 1;
+  else if (t < c) {                               // la lleva hasta encima de su sitio, en una curva suave
+    const k = seg(b, c), q = ease.inOut(k), arc = Math.sin(Math.PI * q) * 3 * u * style.swing;
+    p = between(start, to, q); p.x += side.x * arc; p.y += side.y * arc;
+    z = mix(reach ? 0 : 0.5, low, ease.out(k)); wind = ease.inOut(k) * 0.4; frame = 8; carry = q;
+  } else if (t < e) { p = to; z = low; wind = 0.4; frame = 8; carry = 1; }                       // espera un instante
+  else if (t < d) { p = to; z = low; wind = 0.4; frame = 8; carry = 1; up = Math.sin(ease.inOut(seg(e, d)) * Math.PI / 2); }   // sube el antebrazo
+  else if (t < hit) {                             // ¡y golpe!
+    const k = seg(d, hit), q = k * k * (1.6 - 0.6 * k); p = to; up = 1 - q; z = low * (1 - q); wind = 0.4 * (1 - q); frame = mix(8, 5, q); carry = 1;
   } else {
     const s = t - hit, h = Math.min(1, s / HOLD_MS), k = ease.inOut(clamp((s - HOLD_MS) / BACK_MS, 0, 1));
     p = between(to, rest, k); z = s < HOLD_MS ? 0.07 * Math.sin(Math.PI * h) * (1 - h) : 0.55 * Math.sin(Math.min(1, k * 1.6) * Math.PI / 2);
     frame = s < HOLD_MS * 0.6 ? 5 : s < HOLD_MS + 90 ? mix(5, 3, (s - HOLD_MS * 0.6) / (HOLD_MS * 0.4 + 90)) : mix(3, 0, clamp((s - HOLD_MS - 90) / 200, 0, 1));
     wind = 0.5 * Math.sin(Math.PI * k); carry = 1;
   }
-  return { p, z, wind, frame: Math.round(frame), carry };
+  return { p, z, up, wind, frame: Math.round(frame), open: frame, carry };
 }
 function armPose(f, t) {
   const { u, n, side, edge, off, arm } = f, q = armPath(f, t);
   const dot = (v, w) => v.x * w.x + v.y * w.y, ang = (v) => Math.atan2(v.x, -v.y), turn = side.x * -n.y + side.y * n.x;   // +1: el lado de la mano queda a la derecha
-  const grip = arm.grip[Math.max(0, q.frame - 5)], kh = 1 + 0.13 * q.z, my = 1 - 0.13 * q.wind;
+  const g = clamp(q.open - 5, 0, 3), g0 = arm.grip[Math.floor(g)], g1 = arm.grip[Math.ceil(g)], grip = [0, 1].map((i) => mix(g0[i], g1[i], g % 1)), kh = 1 + 0.13 * q.z, my = 1 - 0.13 * q.wind;
   // La muñeca se queda un poco atrás cuando la mano se mueve de lado
   const before = armPath(f, Math.max(0, t - 45)).p, lag = clamp(dot({ x: q.p.x - before.x, y: q.p.y - before.y }, side) / u * 0.05, -0.2, 0.2);
   const seat = ang(n);
@@ -383,17 +386,27 @@ function armPose(f, t) {
     const gx = grip[0] * turn * u * kh, gy = grip[1] * u * kh * my;
     wrist = { x: q.p.x - (Math.cos(hand) * gx + Math.sin(hand) * gy), y: q.p.y - (Math.sin(hand) * gx - Math.cos(hand) * gy) };
   }
+  // El antebrazo sube girando sobre el codo, que no se mueve: visto desde arriba se acorta y la mano se acerca a la vista
+  const al = q.up * RAISE * arm.lift, tilt = Math.cos(al * 1.1), near = 1 + 0.4 * Math.sin(al);
+  wrist = { x: elbow.x + (wrist.x - elbow.x) * Math.cos(al), y: elbow.y + (wrist.y - elbow.y) * Math.cos(al) };
+  const gx = grip[0] * turn * u * kh * near, gy = grip[1] * u * kh * my * near * tilt;
+  const p = al ? { x: wrist.x + Math.cos(hand) * gx + Math.sin(hand) * gy, y: wrist.y + Math.sin(hand) * gx - Math.cos(hand) * gy } : q.p;
+  // Alturas sobre la mesa (cm): separan la sombra de la muñeca y de la ficha
+  const hWrist = FORE_CM * Math.sin(al), hTile = hWrist + 13 * Math.sin(al * 1.1);
   fa = { x: wrist.x - elbow.x, y: wrist.y - elbow.y };
-  return { ...q, wrist, elbow, shoulder, hand, kh, my, turn, fore: ang(fa), foreK: Math.hypot(fa.x, fa.y) / (FORE_CM * u), upper: ang({ x: elbow.x - shoulder.x, y: elbow.y - shoulder.y }) };
+  return { ...q, p, wrist, elbow, shoulder, hand, kh: kh * near, my: my * tilt, tilt, near, hWrist, hTile, turn, fore: ang(fa), foreK: Math.hypot(fa.x, fa.y) / (FORE_CM * u), upper: ang({ x: elbow.x - shoulder.x, y: elbow.y - shoulder.y }) };
 }
 
 function drawArm(f, t) {
   const o = armPose(f, t), { u } = f, sh = ARM.sheets[f.name];
+  // La luz viene de arriba a la izquierda: cuanto más alto, más lejos cae la sombra
+  const drop = (p, z, cm, k = 1) => ({ x: p.x + (z * 1.9 * k + cm * 0.25) * u + 3 * k, y: p.y + (z * 2.9 * k + cm * 0.38) * u + 5 * k });
   if (!f.taken && t >= f.grab) f.take();
   if (!f.landed) {
-    const k = mix(f.k0, 1, o.carry) * (1 + 0.16 * o.z), rot = mix(f.rot0, 0, ease.inOut(clamp(o.carry * 1.25, 0, 1)));
-    f.tile.style.transform = `translate(${o.p.x}px,${o.p.y}px) rotate(${rot}deg) scale(${k})`;
-    f.tileSh.style.transform = `translate(${o.p.x + o.z * 1.9 * u + 2}px,${o.p.y + o.z * 2.9 * u + 3}px) rotate(${rot}deg) scale(${k})`;
+    const k = mix(f.k0, 1, o.carry) * (1 + 0.16 * o.z), rot = mix(f.rot0, 0, ease.inOut(clamp(o.carry * 1.25, 0, 1))), h = o.hand * 180 / Math.PI, s = drop(o.p, o.z, o.hTile, 0.9);
+    const lean = (big) => `rotate(${h}deg) scale(${k * big},${k * big * o.tilt}) rotate(${rot - h}deg)`;       // se inclina con la mano
+    f.tile.style.transform = `translate(${o.p.x}px,${o.p.y}px) ${lean(o.near)}`;
+    f.tileSh.style.transform = `translate(${s.x}px,${s.y}px) ${lean(1)}`;
   }
   if (!sh || !sh.ready) return;
   const put = (ctx, shadow, part, frame, at, a, kx, ky) => {
@@ -403,10 +416,11 @@ function drawArm(f, t) {
     else ctx.drawImage(sh.img, c.sx, c.sy, c.w * c.ppc, c.h * c.ppc, c.x, -(c.y + c.h), c.w, c.h);
   };
   const all = (ctx, shadow) => {
-    const m = shadow ? 1 : 0, sx = (o.z * 1.9 * u + 3) * m, sy = (o.z * 2.9 * u + 5) * m, at = (p, k = 1) => ({ x: p.x + sx * k, y: p.y + sy * k });
-    const hand = () => put(ctx, shadow, 'hand', o.frame, at(o.wrist), o.hand, o.kh, o.kh * o.my);
-    const fore = () => put(ctx, shadow, 'fore', 0, at(o.wrist, 1.15), o.fore, 1 + 0.08 * o.z, o.foreK);
-    put(ctx, shadow, 'upper', 0, at(o.elbow, 1.4), o.upper, 1 + 0.04 * o.z, 1);
+    const wrist = shadow ? drop(o.wrist, o.z, o.hWrist) : o.wrist, elbow = shadow ? drop(o.elbow, o.z, 0, 1.4) : o.elbow;
+    const fx = wrist.x - elbow.x, fy = wrist.y - elbow.y, big = shadow ? 1 / o.near : 1;
+    const hand = () => put(ctx, shadow, 'hand', o.frame, wrist, o.hand, o.kh * big, o.kh * o.my * big);
+    const fore = () => put(ctx, shadow, 'fore', 0, wrist, Math.atan2(fx, -fy), shadow ? 1 : (1 + 0.08 * o.z) * (0.6 + 0.4 * o.near), Math.hypot(fx, fy) / (FORE_CM * u));
+    put(ctx, shadow, 'upper', 0, elbow, o.upper, 1 + 0.04 * o.z, 1);
     if (f.arm.long) { hand(); fore(); } else { fore(); hand(); }
   };
   all(ARM.ctxS, true); all(ARM.ctx, false);
@@ -448,8 +462,7 @@ function armSetup(seat, arm, W, H, tw, to, from) {
   const off = Math.min(6 * u, (seat % 2 ? H : W) * 0.3);
   const lat = (dot(rel(from || to), side) + off) / 2;
   const rest = { x: edge.x + side.x * lat - n.x * 10 * u, y: edge.y + side.y * lat - n.y * 10 * u };
-  const start = from || rest, hover = { x: mix(to.x, start.x, 0.1) - n.x * 1.5 * u, y: mix(to.y, start.y, 0.1) - n.y * 1.5 * u };
-  return { u, n, side, edge, off, to, start, hover, rest, arm, style: arm, reach: from ? 0.27 : 0 };
+  return { u, n, side, edge, off, to, start: from || rest, rest, arm, style: arm, reach: !!from };
 }
 /* from: {x, y, w} de la ficha en la mano (solo el jugador). after(): lo que sigue tras el golpe */
 function flyTile(pi, tile, from, after) {
@@ -470,10 +483,10 @@ function flyTile(pi, tile, from, after) {
   const f = UI.fly;
   Object.assign(f, {
     ...armSetup(seat, arm, W, H, tw, to, from), game: G, round: G.round, after, name, rot0,
-    k0: from ? from.w / tw : 1, hit: FLY_MS[settings.speed] || FLY_MS.normal,
+    k0: from ? from.w / tw : 1, hit: (FLY_MS[settings.speed] || FLY_MS.normal) * (from ? 1 : 0.85),
     tileSh: box('fly-shadow', ''), tile: box('fly-tile', el.querySelector('svg').outerHTML), t0: performance.now(),
   });
-  f.grab = from ? f.hit * (f.reach + 0.08) : 0;
+  f.grab = from ? f.hit * STEPS.mine[1] : 0;
   f.tile.style.visibility = f.tileSh.style.visibility = 'hidden';
   f.take = () => {                                          // la mano la coge: deja su hueco entre las demás
     f.taken = true;
@@ -541,7 +554,7 @@ function schedule() {
   } else {
     UI.busy = true;
     // Parte de la espera la llena ahora el brazo, para no alargar demasiado cada vuelta
-    UI.timer = setTimeout(aiTurn, SPEED_MS[settings.speed] - (canFly() ? FLY_MS[settings.speed] * 0.6 : 0));
+    UI.timer = setTimeout(aiTurn, SPEED_MS[settings.speed] - (canFly() ? FLY_MS[settings.speed] * 0.5 : 0));
   }
 }
 
