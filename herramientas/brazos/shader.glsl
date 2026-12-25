@@ -84,6 +84,7 @@ float skinD(vec3 p){if(uPart==1&&uSleeve>=2)return 1e4;float d=skinBase(p);if(d>
  {float t=noise(vec3(p.x*.5,p.y*.16,2.));d-=.10*(t-.5)*up*(uPart>=1?1.:smoothstep(1.,-3.,p.y));}
  return d;}
 float flatTube(vec3 p,vec2 r,float y1){return max((length(vec2(p.x/r.x,p.z/r.y))-1.)*min(r.x,r.y),p.y-y1);}
+float roundTube(vec3 p,vec2 r,float y0,float y1){float yc=clamp(p.y,y0,y1);vec3 rr=vec3(r.x,min(r.x,r.y),r.y);return (length(vec3(p.x,p.y-yc,p.z)/rr)-1.)*min(r.x,r.y);}
 vec2 sleeveR(float y){return (uPart==2?upper(y):fore(y));}
 float clothD(vec3 p){
  if(uSleeve==0||uPart==0)return 1e4;
@@ -92,16 +93,16 @@ float clothD(vec3 p){
  float w=.9*noise(vec3(p.x*.24,y*.17,1.));
  float fold=(sin(y*1.05+an*1.7+w*7.)*.5+.5);fold=pow(fold,1.6);float fold2=sin(y*2.3-an*2.6+w*9.+2.)*.5+.5;
  float amt=(uSleeve==3?.16:uSleeve==2?.42:.36)*smoothstep(uSleeve==1?3.8:2.4,8.,t);
- r+=(uSleeve==2?mix(.62,loose,smoothstep(3.,6.5,t)):uSleeve==3?mix(.5,loose,smoothstep(2.5,5.,t)):loose)+amt*fold+amt*.35*fold2+.9*smoothstep(.5,9.,t)*(uSleeve==2?.9:.45);
+ r+=(uSleeve==2?mix(.42,loose,smoothstep(3.,7.,t)):uSleeve==3?mix(.36,loose,smoothstep(2.5,5.5,t)):loose)+amt*fold+amt*.35*fold2+.9*smoothstep(.5,9.,t)*(uSleeve==2?.9:.45);
  float d;
  if(uSleeve==1){ // puño de camisa (o vuelta remangada)
   d=flatTube(p,r,uSleeveY-1.5);float cr=.30+.05*sin(an*3.+1.);vec2 c=sleeveR(uSleeveY-2.)+loose+cr;
   float k=(length(vec2(p.x/c.x,p.z/c.y))-1.)*min(c.x,c.y);float cy=abs(y-(uSleeveY-2.7))-2.55;float cuff=length(max(vec2(k,cy),0.)+.0)+min(max(k,cy),0.)-.16;d=min(d,cuff);
  }else if(uSleeve==2){ // sudadera con elástico
-  d=flatTube(p,r,uSleeveY-3.2);vec2 c=sleeveR(uSleeveY-1.5)+.62+.045*sin(an*46.)+.10*sin((t)*1.6);
+  d=uPart==1?max(roundTube(p,r,-24.6,90.),p.y-(uSleeveY-3.2)):roundTube(p,r,-90.,-.4);vec2 c=sleeveR(uSleeveY-1.5)+.42+.045*sin(an*46.)+.10*sin((t)*1.6);
   float k=(length(vec2(p.x/c.x,p.z/c.y))-1.)*min(c.x,c.y);float cy=abs(y-(uSleeveY-1.9))-1.75;d=min(d,length(max(vec2(k,cy),0.))+min(max(k,cy),0.)-.18);
  }else{ // punto fino
-  r+=.035*sin(an*34.)*sin(y*9.);d=flatTube(p,r,uSleeveY-2.4);vec2 c=sleeveR(uSleeveY-1.)+.60+.05*sin(an*40.);
+  r+=.035*sin(an*34.)*sin(y*9.);d=uPart==1?max(roundTube(p,r,-24.6,90.),p.y-(uSleeveY-2.4)):roundTube(p,r,-90.,-.4);vec2 c=sleeveR(uSleeveY-1.)+.42+.05*sin(an*40.);
   float k=(length(vec2(p.x/c.x,p.z/c.y))-1.)*min(c.x,c.y);float cy=abs(y-(uSleeveY-1.5))-1.4;d=min(d,length(max(vec2(k,cy),0.))+min(max(k,cy),0.)-.14);
  }
  return d*.72;}

@@ -375,13 +375,13 @@ function armPose(f, t) {
     const dir = { x: n.x * Math.cos(lean) + side.x * Math.sin(lean), y: n.y * Math.cos(lean) + side.y * Math.sin(lean) };
     const perp = { x: side.x * Math.cos(lean) - n.x * Math.sin(lean), y: side.y * Math.cos(lean) - n.y * Math.sin(lean) };
     const A = UPPER_CM * u, B = FORE_CM * u, far = Math.hypot(rel.x + n.x * 22 * u - side.x * off, rel.y + n.y * 22 * u - side.y * off);
-    const d = clamp(far, 48 * u, 52 * u) - q.wind * 1.2 * u;
+    const d = clamp(far, 48 * u, 53.4 * u) - q.wind * 0.8 * u;            // lejos, el brazo se estira… y el cuerpo se inclina
     shoulder = { x: wrist.x - dir.x * d, y: wrist.y - dir.y * d };
     const x = (d * d + A * A - B * B) / (2 * d), y = Math.sqrt(Math.max(0, A * A - x * x));
     elbow = { x: shoulder.x + dir.x * x + perp.x * y, y: shoulder.y + dir.y * x + perp.y * y };
     fa = { x: wrist.x - elbow.x, y: wrist.y - elbow.y };
     const open = Math.atan2(dot(fa, side), dot(fa, n));                       // giro del antebrazo hacia su lado
-    const bent = clamp(open * 0.4 - lag, open - 0.45, open + 0.45);           // la muñeca corrige, con tope
+    const bent = clamp(open * 0.5 - lag, open - 0.3, open + 0.3);             // la muñeca corrige, con tope
     hand = seat + turn * bent;
     const gx = grip[0] * turn * u * kh, gy = grip[1] * u * kh * my;
     wrist = { x: q.p.x - (Math.cos(hand) * gx + Math.sin(hand) * gy), y: q.p.y - (Math.sin(hand) * gx - Math.cos(hand) * gy) };
@@ -419,7 +419,17 @@ function drawArm(f, t) {
     const wrist = shadow ? drop(o.wrist, o.z, o.hWrist) : o.wrist, elbow = shadow ? drop(o.elbow, o.z, 0, 1.4) : o.elbow;
     const fx = wrist.x - elbow.x, fy = wrist.y - elbow.y, big = shadow ? 1 / o.near : 1;
     const hand = () => put(ctx, shadow, 'hand', o.frame, wrist, o.hand, o.kh * big, o.kh * o.my * big);
-    const fore = () => put(ctx, shadow, 'fore', 0, wrist, Math.atan2(fx, -fy), shadow ? 1 : (1 + 0.08 * o.z) * (0.6 + 0.4 * o.near), Math.hypot(fx, fy) / (FORE_CM * u));
+    const len = Math.hypot(fx, fy) / (FORE_CM * u), turned = Math.atan2(fx, -fy);
+    const fore = () => {
+      if (shadow) { put(ctx, true, 'fore', 0, wrist, turned, 1, len); return; }
+      // La muñeca está más cerca de la vista que el codo: se dibuja en franjas, cada vez más anchas hacia la mano
+      const c = ARM_CELLS.fore, N = 50, h = c.h / N, top = c.y + c.h, thin = 1 + 0.04 * o.z;
+      ctx.setTransform(ARM.dpr, 0, 0, ARM.dpr, 0, 0); ctx.translate(wrist.x, wrist.y); ctx.rotate(turned); ctx.scale(u * o.turn, u * len);
+      for (let i = N - 1; i >= 0; i--) {
+        const w = mix(o.kh, thin, clamp(((i + 0.5) * h - top) / FORE_CM, 0, 1)), more = i < N - 1 ? 1 : 0;      // un píxel de solape
+        ctx.drawImage(sh.img, c.sx, c.sy + i * h * c.ppc, c.w * c.ppc, h * c.ppc + more, c.x * w, i * h - top, c.w * w, h + more / c.ppc);
+      }
+    };
     put(ctx, shadow, 'upper', 0, elbow, o.upper, 1 + 0.04 * o.z, 1);
     if (f.arm.long) { hand(); fore(); } else { fore(); hand(); }
   };
@@ -457,8 +467,9 @@ function armSetup(seat, arm, W, H, tw, to, from) {
   const edge = [{ x: W / 2, y: H }, { x: W, y: H * 0.45 }, { x: W / 2, y: 0 }, { x: 0, y: H * 0.45 }][seat];
   const sg = arm.left ? -1 : 1, side = { x: -n.y * sg, y: n.x * sg };        // el lado de la mano con la que juega
   const dot = (v, w) => v.x * w.x + v.y * w.y, rel = (p) => ({ x: p.x - edge.x, y: p.y - edge.y });
-  // Píxeles por centímetro: la mano, a escala con la ficha, y que el hombro no llegue a verse
-  const u = Math.max(clamp(tw / 3.3, 8.5, 15), dot(rel(to), n) / 62);
+  // Píxeles por centímetro: a escala con la ficha y con la mesa. Es igual para todos y en toda la partida:
+  // el brazo mide siempre lo mismo, y llega a la otra punta sin que se vea el hombro
+  const u = Math.max(clamp(tw / 3.3, 8.5, 15), H * 0.8 / 57, W * 0.85 / 57);
   const off = Math.min(6 * u, (seat % 2 ? H : W) * 0.3);
   const lat = (dot(rel(from || to), side) + off) / 2;
   const rest = { x: edge.x + side.x * lat - n.x * 10 * u, y: edge.y + side.y * lat - n.y * 10 * u };

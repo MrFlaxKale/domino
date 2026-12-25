@@ -60,10 +60,32 @@ const PASOS=()=>{const {floja:F,suelta:S,golpe:G,agarre:A}=POSE;return [F,mix(F,
 window.PASOS=PASOS;
 
 // Lámina de un personaje: 9 manos (5+4), antebrazo y brazo
+const mixY=(a,b,t)=>a+(b-a)*t;
 function lamina(n){const c=CH[n],P=PASOS(),k=document.createElement('canvas');k.width=2304;k.height=1152;const x=k.getContext('2d');
+ // Ancho y centro del antebrazo en la muñeca (cm)
+ const muneca=(()=>{const h=render(n,1,P[0],[-7,-31,7,4],20),d=h.getContext('2d').getImageData(0,4*20,h.width,1).data;let L=-1,R=-1;for(let i=0;i<h.width;i++)if(d[i*4+3]>127){if(L<0)L=i;R=i+1;}return {w:(R-L)/40,x:(L+R)/40-7};})();
  P.forEach((q,i)=>{const h=render(n,0,q,[-8,-4,7,20],24),cx=h.getContext('2d');
-  {const lo=c.piece===2;cx.globalCompositeOperation='destination-out';const Y=v=>(20-v)*24,g=cx.createLinearGradient(0,Y(lo?.6:-1.3),0,Y(lo?-1.6:-2));g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,1)');cx.fillStyle=g;cx.fillRect(0,Y(lo?.6:-1.3),h.width,h.height);}
+  cx.globalCompositeOperation='destination-out';const X=v=>(v+8)*24,Y=v=>(20-v)*24;
+  const hw=2.95*(c.fem?.79:1)*c.wide;
+  // La base de la mano se estrecha, para que al doblar la muñeca no asome por los lados
+  const estrecha=(y0,y1,k)=>{cx.fillStyle='#000';for(const s of [-1,1]){cx.beginPath();cx.moveTo(X(s*9),Y(y0));cx.lineTo(X(s*(hw+.25)),Y(y0));cx.quadraticCurveTo(X(s*hw*.95),Y(mixY(y0,y1,.35)),X(s*hw*k),Y(y1));cx.lineTo(X(s*9),Y(y1));cx.fill();}};
+  if(c.piece===2){
+   // Sin manga: fila a fila, la mano se va estrechando hasta medir lo mismo que el antebrazo en la muñeca, y acaba redonda.
+   // Así los dos contornos se continúan aunque la muñeca se doble
+   const copia=document.createElement('canvas');copia.width=h.width;copia.height=h.height;copia.getContext('2d').drawImage(h,0,0);
+   const y0=2.6,top=Math.round(Y(y0)),H=h.height-top,px=cx.getImageData(0,top,h.width,H).data;
+   cx.globalCompositeOperation='source-over';cx.clearRect(0,top,h.width,H);
+   for(let j=0;j<H;j++){let L=-1,R=-1;for(let i=0;i<h.width;i++)if(px[(j*h.width+i)*4+3]>127){if(L<0)L=i;R=i+1;}
+    if(L<0)continue;const y=y0-(j+.5)/24,k=Math.min(1,(y0-y)/y0),s=k*k*(3-2*k);
+    const half=y>0?mixY((R-L)/2,muneca.w*24,s):y>-muneca.w?24*Math.sqrt(muneca.w*muneca.w-y*y):0;if(half<1)continue;
+    const mid=mixY((L+R)/2,X(muneca.x),s),e=half/((R-L)/2);cx.drawImage(copia,L-2,top+j,R-L+4,1,mid-half-2*e,top+j,(R-L+4)*e,1);}
+   cx.globalCompositeOperation='destination-out';const g=cx.createLinearGradient(0,Y(.7),0,Y(-1.6));g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,1)');cx.fillStyle=g;cx.fillRect(0,Y(.7),h.width,h.height);}
+  else{ // manga larga: la muñeca entra en el puño y se estrecha por dentro, para poder doblarse sin asomar ni dejar hueco
+   estrecha(-.5,-4.1,.62);
+   cx.globalCompositeOperation='source-atop';const g=cx.createLinearGradient(0,Y(1.1),0,Y(-1.1));g.addColorStop(0,'rgba(20,8,4,0)');g.addColorStop(1,'rgba(20,8,4,.5)');cx.fillStyle=g;cx.fillRect(0,Y(1.1),h.width,h.height);}
   x.drawImage(h,(i%5)*360,(i/5|0)*576);});
- x.drawImage(render(n,1,P[0],[-7,-31,7,4],20),1800,0);x.drawImage(render(n,2,P[0],[-8,-44,8,6],14),2080,0);return k;}
+ // El final del antebrazo se funde con el brazo: el codo no tiene borde, se doble como se doble
+ {const h=render(n,1,P[0],[-7,-31,7,4],20),cx=h.getContext('2d'),g=cx.createLinearGradient(0,(4+24.3)*20,0,(4+28.6)*20);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,1)');cx.globalCompositeOperation='destination-out';cx.fillStyle=g;cx.fillRect(0,28.3*20,h.width,h.height);x.drawImage(h,1800,0);}
+ x.drawImage(render(n,2,P[0],[-8,-44,8,6],14),2080,0);return k;}
 function agarres(n){const c=CH[n],P=PASOS(),pt=(q,t)=>{const J=rig(c,q).J,m=(...a)=>[0,1].map(k=>a.reduce((s,i)=>s+J[i][k],0)/a.length);const A=m(3,7,11),G=m(7,11,15);A[1]+=1.1;G[1]-=.7;return [0,1].map(k=>+lerp(G[k],A[k],t).toFixed(2));};return P.map((q,i)=>i<=5?pt(P[5],0):pt(q,(i-5)/3));}
 Object.assign(window,{lamina,agarres});
