@@ -751,6 +751,23 @@ function onPileTap(e) {
   const next = $(`#pile .pt[data-id="${b.dataset.id}"]`);
   if (next && humanMustPick()) pickFromPile(next);
 }
+/* Una ficha con volumen: el dorso, la cara y el canto, que mide un tercio del ancho, como las de verdad.
+   El canto son tablillas que siguen el contorno, con las esquinas redondas. Solo se ponen las que llegan a verse al girar. */
+function solidTile(t, w) {
+  const T = w * 0.36, hw = w * 0.49, hh = w * 0.99, r = w * 0.145, N = 4, step = Math.PI / 2 / N, walls = [];
+  const wall = (x, y, a, len) => {
+    const nx = Math.cos(a), ny = Math.sin(a); if (nx > -0.01 && ny < 0.01) return;
+    const light = Math.round(80 + 9 * nx * -1 - 13 * ny);             // la luz viene de arriba
+    walls.push(`<i style="width:${len + 0.8}px;height:${T}px;margin:${-T / 2}px 0 0 ${-(len + 0.8) / 2}px;--l:${light}%;transform:translate3d(${x}px,${y}px,0) rotateZ(${a + Math.PI / 2}rad) rotateX(90deg)"></i>`);
+  };
+  wall(-hw, 0, Math.PI, 2 * (hh - r)); wall(0, hh, Math.PI / 2, 2 * (hw - r));
+  for (let q = 0; q < 4; q++) for (let j = 0; j < N; j++) {
+    const a = q * Math.PI / 2 + (j + 0.5) * step, c = Math.cos(a), d = Math.sin(a), R = r * Math.cos(step / 2);
+    wall(Math.sign(c) * (hw - r) + c * R, Math.sign(d) * (hh - r) + d * R, a, 2 * r * Math.sin(step / 2));
+  }
+  return `<div class="cuerpo"><div class="cara" style="transform:translateZ(${T / 2}px)">${backSVG()}<b></b></div>
+    <div class="cara" style="transform:rotateY(180deg) translateZ(${T / 2}px)">${tileSVG(t[0], t[1], true)}<b></b></div><div class="canto">${walls.join('')}</div></div>`;
+}
 function pickFromPile(b) {
   audio();
   const pile = $('#pile'), tw = b.offsetWidth, rot = Number(b.dataset.rot), x = b.offsetLeft + tw / 2, y = b.offsetTop + tw;
@@ -762,17 +779,23 @@ function pickFromPile(b) {
   // La ficha, más grande y derecha, sin salirse del montón
   const k = clamp(74 / tw, 1.25, 2), W = pile.clientWidth, H = pile.clientHeight, hw = tw * k / 2;
   const cx = clamp(x, hw + 10, W - hw - 10), cy = clamp(y, 64 + hw * 2 + 6, Math.max(64 + hw * 2 + 6, H - hw * 2 - 10));
+  // Se dibuja ya a su tamaño grande, para que se vea nítida, y empieza encogida
   const at = (px, py, r, s) => ({ transform: `translate(${px}px,${py}px) translate(-50%,-50%) rotate(${r}deg) scale(${s})` });
   const el = document.createElement('div');
   el.className = 'drawn' + (good ? ' good' : '');
-  el.style.cssText = `width:${tw}px;height:${tw * 2}px;transform:${at(cx, cy, 0, k).transform}`;
-  el.innerHTML = `<div class="flip">${backSVG()}<div class="face">${tileSVG(t[0], t[1], true)}</div></div>`;
+  el.style.cssText = `width:${tw * k}px;height:${tw * k * 2}px;transform:${at(cx, cy, 0, 1).transform}`;
+  el.innerHTML = `<div class="sombra"></div>${good ? '<div class="halo"></div>' : ''}${solidTile(t, tw * k)}`;
   b.remove(); pile.classList.add('showing'); pile.appendChild(el);
   const still = !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!still) {
-    el.animate([at(x, y, rot, 1), at(cx, cy, 0, k)], { duration: 340, easing: 'cubic-bezier(.3,.8,.3,1)' });
-    el.firstChild.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)', offset: 0.45 }, { transform: 'scaleX(1)' }], { duration: 340 });
-    el.querySelector('.face').animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1, offset: 0.46 }, { opacity: 1 }], { duration: 340 });
+  const solid = el.querySelector('.cuerpo'), shade = el.querySelector('.sombra'), [backB, faceB] = el.querySelectorAll('.cara b');
+  const turn = { duration: 620, easing: 'cubic-bezier(.35,.05,.3,1)' };
+  if (!still) {                                            // se levanta, gira sobre su lado largo y queda un poco ladeada
+    el.animate([at(x, y, rot, 1 / k), Object.assign(at(mix(x, cx, 0.7), mix(y, cy, 0.7), rot * 0.25, 1.06), { offset: 0.6 }), at(cx, cy, 0, 1)], turn);
+    solid.animate([{ transform: 'rotateX(0deg) rotateY(0deg)' }, { transform: 'rotateX(14deg) rotateY(162deg)' }], turn);
+    shade.animate([{ transform: 'translate(2px,3px)', opacity: 0.6 }, { transform: 'translate(7px,14px) scaleX(.5)', opacity: 0.8, offset: 0.5 }, { transform: 'translate(6px,11px)', opacity: 1 }], turn);
+    if (good) el.querySelector('.halo').animate([{ opacity: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 1 }], turn);      // brilla cuando ya se ve cuál es
+    backB.animate([{ opacity: 0 }, { opacity: 0.4, offset: 0.5 }, { opacity: 0.4 }], turn);
+    faceB.animate([{ opacity: 0.4 }, { opacity: 0.4, offset: 0.5 }, { opacity: 0 }], turn);
   }
   const timers = [], later = (f, ms) => timers.push(setTimeout(f, ms));
   const rv = UI.reveal = { seen: false, cancel() {
@@ -783,15 +806,17 @@ function pickFromPile(b) {
     if (good) flashStatus(`¡Te salió el ${tileName(t)}! Ya puedes jugar`);
     else if (!more) flashStatus(`Te salió el ${tileName(t)}: no sirve`);
   } };
-  later(() => { rv.seen = true; }, 650);
-  if (!more || still) { later(rv.finish, good ? 1050 : 1300); return; }
+  later(() => { rv.seen = true; }, 850);
+  if (!more || still) { later(rv.finish, good ? 1300 : 1550); return; }
   later(() => {                                            // al aviso de arriba
     const probe = document.createElement('div');
     probe.style.visibility = 'hidden'; probe.innerHTML = pileHead(t); pile.appendChild(probe);
     const r = probe.querySelector('.pile-last').getBoundingClientRect(), o = pile.getBoundingClientRect(); probe.remove();
-    el.animate([at(cx, cy, 0, k), at(r.left - o.left + r.width / 2, r.top - o.top + r.height / 2, -90, r.height / tw)], { duration: 420, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
-  }, 1250);
-  later(rv.finish, 1650);
+    const go = { duration: 420, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' };
+    el.animate([at(cx, cy, 0, 1), at(r.left - o.left + r.width / 2, r.top - o.top + r.height / 2, -90, r.height / (tw * k))], go);
+    solid.animate([{ transform: 'rotateX(14deg) rotateY(162deg)' }, { transform: 'rotateX(0deg) rotateY(180deg)' }], go);
+  }, 1500);
+  later(rv.finish, 1900);
 }
 
 /* ================= FIN DE MANO ================= */

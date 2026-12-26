@@ -221,11 +221,16 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 /* La ficha que ha salido se da la vuelta, grande, y las demás se apagan un poco mientras tanto */
 .pt svg{transition:opacity .25s}
 .pile.showing .pt svg{opacity:.4}
-.drawn{position:absolute;left:0;top:0;z-index:2;pointer-events:none}
-.drawn .flip,.drawn .face{position:absolute;inset:0;border-radius:13%/6.5%}
-.drawn .flip{box-shadow:0 5px 14px 2px rgba(0,0,0,.55)}
-.drawn.good .flip{box-shadow:0 0 0 2px var(--gold),0 0 16px 6px var(--gold)}
-.drawn svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.drawn{position:absolute;left:0;top:0;z-index:2;pointer-events:none;-webkit-perspective:620px;perspective:620px}
+.drawn .sombra{position:absolute;inset:1%;border-radius:14%/7%;background:rgba(0,0,0,.45);box-shadow:0 0 12px 5px rgba(0,0,0,.45);transform:translate(6px,11px)}
+.drawn .cuerpo{position:absolute;inset:0;-webkit-transform-style:preserve-3d;transform-style:preserve-3d;transform:rotateX(14deg) rotateY(162deg)}
+.drawn .cara{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.drawn .cara svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.drawn .cara b{position:absolute;inset:1%;border-radius:14%/7%;background:#2a1c0c;opacity:0}
+.drawn .canto{position:absolute;left:50%;top:50%;width:0;height:0;-webkit-transform-style:preserve-3d;transform-style:preserve-3d}
+.drawn .canto i{position:absolute;-webkit-backface-visibility:hidden;backface-visibility:hidden;
+  background:linear-gradient(#5b4a36 0,hsl(43 36% calc(var(--l) - 9%)) 9%,hsl(43 42% var(--l)) 30%,hsl(43 42% var(--l)) 70%,hsl(43 36% calc(var(--l) - 9%)) 91%,#5b4a36 100%)}
+.drawn .halo{position:absolute;inset:2%;border-radius:14%/7%;background:var(--gold);box-shadow:0 0 16px 9px var(--gold),0 0 34px 14px rgba(255,213,74,.45)}
 /* …y el aviso se ilumina un momento */
 .pile-head.new{animation:headFlash 2s ease-out}
 .pile-head.new .pile-last{animation:headPop .55s ease-out}
