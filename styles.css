@@ -217,10 +217,23 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .pt{position:absolute;border:none;padding:0;background:none;transition:transform .15s}
 .pt svg{width:100%;height:100%;display:block;filter:drop-shadow(2px 3px 2px rgba(0,0,0,.5))}
 .pt:active svg{filter:brightness(1.25) drop-shadow(2px 3px 2px rgba(0,0,0,.5))}
-.pt.picked{transition:transform .25s, opacity .25s;transform:scale(1.4) !important;opacity:0}
+/* La ficha que ha salido se da la vuelta, grande, y las demás se apagan un poco mientras tanto */
+.pt svg{transition:opacity .25s}
+.pile.showing .pt svg{opacity:.4}
+.drawn{position:absolute;left:0;top:0;z-index:2;pointer-events:none}
+.drawn .flip,.drawn .face{position:absolute;inset:0;border-radius:13%/6.5%}
+.drawn .flip{box-shadow:0 5px 14px 2px rgba(0,0,0,.55)}
+.drawn.good .flip{box-shadow:0 0 0 2px var(--gold),0 0 16px 6px var(--gold)}
+.drawn svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* …y el aviso se ilumina un momento */
+.pile-head.new{animation:headFlash 2s ease-out}
+.pile-head.new .pile-last{animation:headPop .55s ease-out}
+@keyframes headFlash{0%,45%{background:rgba(255,213,74,.3);box-shadow:inset 0 0 0 3px var(--gold)}100%{background:rgba(255,213,74,0);box-shadow:inset 0 0 0 3px rgba(255,213,74,0)}}
+@keyframes headPop{0%{transform:none}40%{transform:scale(1.3)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.pile-head.new .pile-last{animation:none}}
 
 .pile{top:0;left:8px;right:8px;bottom:10px;inset:auto 8px 10px 8px}
-.pile-head{height:64px;font-size:20px;gap:10px}
+.pile-head{height:64px;font-size:20px;gap:10px;border-radius:18px}
 .pile-head small{font-size:16px;color:#fff;font-weight:700}
 .pile-last{flex:none;width:62px;height:31px}
 .pile-last svg{width:100%;height:100%;display:block}

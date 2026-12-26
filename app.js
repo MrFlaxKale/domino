@@ -552,7 +552,7 @@ function nextTurn() {
   saveGame(); render(); schedule();
 }
 
-function clearTimers() { clearTimeout(UI.timer); clearTimeout(UI.roundTimer); UI.busy = false; }
+function clearTimers() { if (UI.reveal) UI.reveal.cancel(); clearTimeout(UI.timer); clearTimeout(UI.roundTimer); UI.busy = false; }
 
 function schedule() {
   clearTimeout(UI.timer);
@@ -709,8 +709,16 @@ function backSVG() {
 function humanMustPick() {
   return G && G.phase === 'play' && G.turn === 0 && !UI.busy && !humanCanPlay() && G.pozo.length > 0;
 }
+function pileHead(last, flash) {
+  const e = ends();
+  const need = e ? (e[0] === e[1] ? `un ${e[0]}` : `un ${e[0]} o un ${e[1]}`) : '';
+  return `<div class="pile-head${flash ? ' new' : ''}">${last
+    ? `<span class="pile-last">${tileSVG(last[0], last[1], false)}</span><span>Te salió el ${tileName(last)}: no sirve.<br><small>Coge otra${need ? ` · necesitas ${need}` : ''}</small></span>`
+    : `<span>Elige una ficha del montón${need ? `<br><small>Necesitas ${need}</small>` : ''}</span>`}</div>`;
+}
 function renderPile() {
   const pile = $('#pile');
+  if (UI.reveal) return;                                   // se está enseñando la ficha que ha salido
   if (!humanMustPick()) { pile.hidden = true; pile.innerHTML = ''; UI.lastDrawn = null; return; }
   ensurePilePos();
   // El montón ocupa la mesa y la zona de la mano (mientras roba no puede jugar ninguna ficha)
@@ -720,36 +728,67 @@ function renderPile() {
   const cw = game.clientWidth - 16, ch = game.clientHeight - top - 10;
   const head = 64;
   const { tw, pos } = pileLayout(cw, ch - head - 4);
-  const e = ends();
-  const need = e ? (e[0] === e[1] ? `un ${e[0]}` : `un ${e[0]} o un ${e[1]}`) : '';
-  const last = UI.lastDrawn;
-  let html = `<div class="pile-head">${last
-    ? `<span class="pile-last">${tileSVG(last[0], last[1], false)}</span><span>Te salió el ${tileName(last)}: no sirve.<br><small>Coge otra${need ? ` · necesitas ${need}` : ''}</small></span>`
-    : `<span>Elige una ficha del montón${need ? `<br><small>Necesitas ${need}</small>` : ''}</span>`}</div>`;
+  let html = pileHead(UI.lastDrawn, UI.headFlash);
+  UI.headFlash = false;
   G.pozoPos.forEach((p, i) => {
     const q = pos[p.id]; if (!q) return;
-    html += `<button class="pt" data-i="${i}" aria-label="Ficha boca abajo" style="left:${q.cx - tw / 2}px;top:${head + q.cy - tw}px;width:${tw}px;height:${tw * 2}px;transform:rotate(${q.rot}deg)">${backSVG()}</button>`;
+    html += `<button class="pt" data-i="${i}" data-id="${p.id}" data-rot="${q.rot}" aria-label="Ficha boca abajo" style="left:${q.cx - tw / 2}px;top:${head + q.cy - tw}px;width:${tw}px;height:${tw * 2}px;transform:rotate(${q.rot}deg)">${backSVG()}</button>`;
   });
   pile.innerHTML = html;
   pile.hidden = false;
 }
+/* Al tocar una ficha del montón se da la vuelta en su sitio, bien grande, para que se vea cuál ha salido.
+   Si no sirve, va al aviso de arriba, que se ilumina. La ficha ya es del jugador desde el primer momento:
+   lo demás es solo enseñarla, y se puede cortar cuando sea. */
 function onPileTap(e) {
-  const b = e.target.closest('.pt'); if (!b || !humanMustPick()) return;
+  const b = e.target.closest('.pt'); if (!b) return;
+  if (!UI.reveal) { if (humanMustPick()) pickFromPile(b); return; }
+  if (!UI.reveal.seen) return;                             // un doble toque sin querer no cuenta
+  UI.reveal.finish();                                      // con prisa: se toca otra y se sigue
+  const next = $(`#pile .pt[data-id="${b.dataset.id}"]`);
+  if (next && humanMustPick()) pickFromPile(next);
+}
+function pickFromPile(b) {
   audio();
-  b.classList.add('picked');
-  UI.busy = true;
-  const game = G, round = G.round;
-  setTimeout(() => {
-    if (G !== game || G.round !== round) return; // se empezó otra partida mientras tanto
-    UI.busy = false;
-    const t = pozoTake(Number(b.dataset.i));
-    G.players[0].hand.push(t);
-    UI.freshKey = key(t);
-    UI.lastDrawn = humanCanPlay() ? null : t;
-    sndDraw();
-    saveGame(); render();
-    if (humanCanPlay()) flashStatus(`¡Te salió el ${tileName(t)}! Ya puedes jugar`);
-  }, 260);
+  const pile = $('#pile'), tw = b.offsetWidth, rot = Number(b.dataset.rot), x = b.offsetLeft + tw / 2, y = b.offsetTop + tw;
+  const t = pozoTake(Number(b.dataset.i));
+  G.players[0].hand.push(t);
+  const good = humanCanPlay(), more = !good && G.pozo.length > 0;
+  UI.busy = true; UI.freshKey = key(t); UI.lastDrawn = good ? null : t;
+  sndDraw(); saveGame();
+  // La ficha, más grande y derecha, sin salirse del montón
+  const k = clamp(74 / tw, 1.25, 2), W = pile.clientWidth, H = pile.clientHeight, hw = tw * k / 2;
+  const cx = clamp(x, hw + 10, W - hw - 10), cy = clamp(y, 64 + hw * 2 + 6, Math.max(64 + hw * 2 + 6, H - hw * 2 - 10));
+  const at = (px, py, r, s) => ({ transform: `translate(${px}px,${py}px) translate(-50%,-50%) rotate(${r}deg) scale(${s})` });
+  const el = document.createElement('div');
+  el.className = 'drawn' + (good ? ' good' : '');
+  el.style.cssText = `width:${tw}px;height:${tw * 2}px;transform:${at(cx, cy, 0, k).transform}`;
+  el.innerHTML = `<div class="flip">${backSVG()}<div class="face">${tileSVG(t[0], t[1], true)}</div></div>`;
+  b.remove(); pile.classList.add('showing'); pile.appendChild(el);
+  const still = !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!still) {
+    el.animate([at(x, y, rot, 1), at(cx, cy, 0, k)], { duration: 340, easing: 'cubic-bezier(.3,.8,.3,1)' });
+    el.firstChild.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)', offset: 0.45 }, { transform: 'scaleX(1)' }], { duration: 340 });
+    el.querySelector('.face').animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1, offset: 0.46 }, { opacity: 1 }], { duration: 340 });
+  }
+  const timers = [], later = (f, ms) => timers.push(setTimeout(f, ms));
+  const rv = UI.reveal = { seen: false, cancel() {
+    timers.forEach(clearTimeout); el.remove(); pile.classList.remove('showing'); UI.reveal = null; UI.busy = false;
+  }, finish() {
+    rv.cancel();
+    UI.headFlash = more; render();
+    if (good) flashStatus(`¡Te salió el ${tileName(t)}! Ya puedes jugar`);
+    else if (!more) flashStatus(`Te salió el ${tileName(t)}: no sirve`);
+  } };
+  later(() => { rv.seen = true; }, 650);
+  if (!more || still) { later(rv.finish, good ? 1050 : 1300); return; }
+  later(() => {                                            // al aviso de arriba
+    const probe = document.createElement('div');
+    probe.style.visibility = 'hidden'; probe.innerHTML = pileHead(t); pile.appendChild(probe);
+    const r = probe.querySelector('.pile-last').getBoundingClientRect(), o = pile.getBoundingClientRect(); probe.remove();
+    el.animate([at(cx, cy, 0, k), at(r.left - o.left + r.width / 2, r.top - o.top + r.height / 2, -90, r.height / tw)], { duration: 420, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
+  }, 1250);
+  later(rv.finish, 1650);
 }
 
 /* ================= FIN DE MANO ================= */
@@ -1269,6 +1308,7 @@ function openMenu() {
 /* ================= NAVEGACIÓN ================= */
 let prevScreen = 'home';
 function show(id) {
+  if (UI.reveal) UI.reveal.cancel();
   settleFly(); clearArms();
   if (id === 'game') loadArms();
   const cur = $('.screen.active');
