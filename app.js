@@ -36,11 +36,12 @@ function applyNames() {
 const THINK_MS = { normal: 1000, tranquila: 2500 };         // lo que piensan los rivales antes de jugar
 const PIP_COLORS = { 1: '#1565c0', 2: '#2e7d32', 3: '#c62828', 4: '#6a1b9a', 5: '#e65100', 6: '#00838f' };
 
-const DEFAULT_SETTINGS = { speed: 'normal', sound: true, colors: false, big: false, myName: '',
+const DEFAULT_SETTINGS = { speed: 'normal', sound: true, colors: false, myName: '',
                            target: 100, difficulty: 'normal', mode: 'uno' };
 let settings = load('domino.settings', DEFAULT_SETTINGS);
 settings = Object.assign({}, DEFAULT_SETTINGS, settings);
 if (!THINK_MS[settings.speed]) settings.speed = settings.speed === 'lenta' ? 'tranquila' : 'normal';   // ajustes de versiones anteriores
+delete settings.big;
 
 let G = load('domino.game', null);           // estado de la partida (se guarda)
 const UI = { bubbleAt: {}, reviewing: false, selected: null, bubbles: {}, freshKey: null, animKey: null, timer: null, busy: false, roundTimer: null };
@@ -1173,11 +1174,11 @@ function handSize(n, cw, review) {
     }
     return best;
   }
-  // Grande: dos filas, para que las fichas se vean mucho más grandes. Se calcula siempre para 7 fichas o más
+  // Se calcula siempre para 7 fichas o más: así no cambian de tamaño durante la mano
   const m = Math.max(7, n);
-  const per = settings.big ? Math.max(4, Math.min(7, Math.ceil(m / 2))) : (m <= 8 ? m : Math.min(10, Math.ceil(m / 2)));
+  const per = m <= 8 ? m : Math.min(10, Math.ceil(m / 2));
   const rows = Math.ceil(m / per);
-  const share = !settings.big && rows > 1 ? 0.28 : 0.36;   // parte de la pantalla que puede ocupar la mano
+  const share = rows > 1 ? 0.28 : 0.36;   // parte de la pantalla que puede ocupar la mano
   const byHeight = Math.floor((window.innerHeight * share - 22 - gap * (rows - 1)) / (2 * rows));
   return { tw: Math.max(30, Math.min(72, byHeight, Math.floor((cw - gap * (per - 1) - 8) / per))), per };
 }
@@ -1192,7 +1193,7 @@ function renderHand() {
   hand.classList.toggle('myturn', myTurn);
   if (UI.fly && UI.fly.pi === 0) return;                    // quieta hasta que la ficha esté en la mesa
   const cw = hand.clientWidth || window.innerWidth - 16;
-  const keys = me.hand.map(key), sig = [cw, window.innerHeight, settings.big, settings.colors, review].join();
+  const keys = me.hand.map(key), sig = [cw, window.innerHeight, settings.colors, review].join();
   let v = UI.hand;
   if (!(v && v.game === G && v.round === G.round && v.sig === sig && keys.every((k) => v.rows.some((r) => r.includes(k))))) {
     const { tw, per } = handSize(keys.length, cw, review), rows = [];
@@ -1405,7 +1406,6 @@ function buildSettings() {
   seg($('#segSpeed'), [['normal', 'Normal'], ['tranquila', 'Tranquila']], settings.speed, (v) => { settings.speed = v; saveSettings(); });
   seg($('#segSound'), [[true, 'Sí'], [false, 'No']], settings.sound, (v) => { settings.sound = v; saveSettings(); if (v) sndSlam(); });
   const preview = () => { $('#colorPreview').innerHTML = [[1, 2], [3, 4], [5, 6]].map(([a, b]) => tileSVG(a, b, true)).join(''); };
-  seg($('#segSize'), [[false, 'Normal'], [true, 'Grande']], settings.big, (v) => { settings.big = v; saveSettings(); });
   seg($('#segColors'), [[false, 'Negros'], [true, 'De colores']], settings.colors, (v) => { settings.colors = v; saveSettings(); preview(); });
   preview();
   const me = $('#nmMe');
