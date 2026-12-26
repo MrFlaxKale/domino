@@ -33,13 +33,14 @@ function applyNames() {
   if (G.result && G.result.hands) G.result.hands.forEach((h, i) => { h.name = keys[i] ? rivalName(keys[i]) : (myName() || 'Tú'); });
   saveGame();
 }
-const SPEED_MS = { lenta: 2300, normal: 1500, rapida: 750 };
+const THINK_MS = { normal: 1000, tranquila: 2500 };         // lo que piensan los rivales antes de jugar
 const PIP_COLORS = { 1: '#1565c0', 2: '#2e7d32', 3: '#c62828', 4: '#6a1b9a', 5: '#e65100', 6: '#00838f' };
 
 const DEFAULT_SETTINGS = { speed: 'normal', sound: true, colors: false, big: false, myName: '',
                            target: 100, difficulty: 'normal', mode: 'uno' };
 let settings = load('domino.settings', DEFAULT_SETTINGS);
 settings = Object.assign({}, DEFAULT_SETTINGS, settings);
+if (!THINK_MS[settings.speed]) settings.speed = settings.speed === 'lenta' ? 'tranquila' : 'normal';   // ajustes de versiones anteriores
 
 let G = load('domino.game', null);           // estado de la partida (se guarda)
 const UI = { bubbleAt: {}, reviewing: false, selected: null, bubbles: {}, freshKey: null, animKey: null, timer: null, busy: false, roundTimer: null };
@@ -278,7 +279,7 @@ function place(pi, tile, side) {
    Aquí se mueven como un brazo de verdad: hombro, codo, muñeca y dedos.
    La jugada ya está decidida cuando empieza; si algo la interrumpe (menú, cambiar de app…),
    settleFly() la termina al instante para que la partida nunca se quede a medias. */
-const FLY_MS = { lenta: 1700, normal: 1270, rapida: 760 };  // desde que aparece el brazo hasta el golpe (los rivales, algo menos)
+const FLY_MS = 1270;                                        // desde que aparece el brazo hasta el golpe (los rivales, algo menos)
 /* Momentos de la jugada, en partes del total: alarga la mano, coge la ficha, la lleva, espera un instante
    encima de su sitio, sube el antebrazo y… el golpe es el final */
 const STEPS = { mine: [0.2, 0.26, 0.61, 0.76, 0.905], other: [0, 0, 0.55, 0.72, 0.89] };
@@ -493,7 +494,7 @@ function flyTile(pi, tile, from, after) {
   const f = UI.fly;
   Object.assign(f, {
     ...armSetup(seat, arm, W, H, tw, to, from), game: G, round: G.round, after, name, rot0,
-    k0: from ? from.w / tw : 1, hit: (FLY_MS[settings.speed] || FLY_MS.normal) * (from ? 1 : 0.85),
+    k0: from ? from.w / tw : 1, hit: FLY_MS * (from ? 1 : 0.85),
     tileSh: box('fly-shadow', ''), tile: box('fly-tile', el.querySelector('svg').outerHTML), t0: performance.now(),
   });
   f.grab = from ? f.hit * STEPS.mine[1] : 0;
@@ -553,6 +554,9 @@ function nextTurn() {
 
 function clearTimers() { if (UI.reveal) UI.reveal.cancel(); clearTimeout(UI.timer); clearTimeout(UI.roundTimer); UI.busy = false; }
 
+// Unas veces piensan un poco más y otras un poco menos, como las personas
+function thinkMs() { return THINK_MS[settings.speed] * (0.75 + Math.random() * 0.5); }
+
 function schedule() {
   clearTimeout(UI.timer);
   if (!G || G.phase !== 'play' || UI.fly || !$('#game').classList.contains('active')) return;
@@ -563,8 +567,7 @@ function schedule() {
     render();
   } else {
     UI.busy = true;
-    // Parte de la espera la llena ahora el brazo, para no alargar demasiado cada vuelta
-    UI.timer = setTimeout(aiTurn, SPEED_MS[settings.speed] - (canFly() ? FLY_MS[settings.speed] * 0.5 : 0));
+    UI.timer = setTimeout(aiTurn, thinkMs() + (canFly() ? 0 : 700));      // sin brazo, un poco más, para poder seguirlo
   }
 }
 
@@ -585,7 +588,7 @@ function aiTurn() {
     const mv = chooseMove(pi, opts);
     place(pi, mv.tile, mv.side);
   };
-  if (drawn) UI.timer = setTimeout(go, SPEED_MS[settings.speed] * 0.7); else go();
+  if (drawn) UI.timer = setTimeout(go, Math.max(1000, thinkMs())); else go();
 }
 
 function chooseMove(pi, opts) {
@@ -1399,7 +1402,7 @@ function buildSetup() {
   seg($('#segLevel'), [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']], settings.difficulty, (v) => { settings.difficulty = v; saveSettings(); });
 }
 function buildSettings() {
-  seg($('#segSpeed'), [['lenta', 'Lenta'], ['normal', 'Normal'], ['rapida', 'Rápida']], settings.speed, (v) => { settings.speed = v; saveSettings(); });
+  seg($('#segSpeed'), [['normal', 'Normal'], ['tranquila', 'Tranquila']], settings.speed, (v) => { settings.speed = v; saveSettings(); });
   seg($('#segSound'), [[true, 'Sí'], [false, 'No']], settings.sound, (v) => { settings.sound = v; saveSettings(); if (v) sndSlam(); });
   const preview = () => { $('#colorPreview').innerHTML = [[1, 2], [3, 4], [5, 6]].map(([a, b]) => tileSVG(a, b, true)).join(''); };
   seg($('#segSize'), [[false, 'Normal'], [true, 'Grande']], settings.big, (v) => { settings.big = v; saveSettings(); });
