@@ -202,7 +202,7 @@ function newRound() {
   G.pozoPos = pilePositions(G.pozo.length);
   G.pileAll = G.pozoPos.map((p) => Object.assign({}, p));
   dropFly();
-  G.line = []; G.origin = 0; G.passes = 0; G.lastKey = null; G.lastBy = null;
+  G.line = []; G.origin = 0; G.passes = 0; G.lastKey = null;
   G.passedOn = G.players.map(() => []);
   G.round++; G.phase = 'play'; G.result = null;
   UI.selected = null; UI.bubbles = {}; UI.freshKey = null; UI.reviewing = false;
@@ -263,7 +263,6 @@ function place(pi, tile, side) {
   else { const e = G.line[G.line.length - 1][1]; G.line.push(a === e ? [a, b] : [b, a]); }
   G.lastKey = key(tile); UI.animKey = key(tile);
   G.mustPlay = null; G.passes = 0; UI.selected = null;
-  G.lastBy = pi;
   const after = () => { if (!p.hand.length) endRound('domino', pi); else nextTurn(); };
   if (!canFly()) { sndSlam(isDouble(tile)); after(); return; }
   clearTimeout(UI.timer);
@@ -1023,8 +1022,7 @@ function renderBoard() {
   let html = '';
   for (const it of items) {
     const cls = ['bt'];
-    // Última ficha: amarilla si es tuya, azul si es de otro
-    if (it.key === G.lastKey) cls.push('last', G.lastBy === 0 ? 'mine' : 'other');
+    if (it.key === G.lastKey) cls.push('last');
     if (UI.fly && !UI.fly.landed && UI.fly.key === it.key) cls.push('flying');
     if (it.key === UI.animKey) cls.push('new');
     html += `<div class="${cls.join(' ')}" data-key="${it.key}" data-first="${it.vals[0]}" style="left:${ox + it.x * u}px;top:${oy + it.y * u}px;width:${it.w * u}px;height:${it.h * u}px">${tileSVG(it.vals[0], it.vals[1], it.v)}</div>`;

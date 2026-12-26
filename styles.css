@@ -100,7 +100,8 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 #board{position:absolute;inset:0;transform-origin:0 0}
 .bt{position:absolute}
 .bt svg{width:100%;height:100%;display:block;filter:drop-shadow(1px 2px 1.5px rgba(0,0,0,.45))}
-.bt.last svg{filter:drop-shadow(0 0 5px var(--gold)) drop-shadow(0 0 3px var(--gold))}
+/* La última ficha puesta, en azul: el amarillo es para lo que puedes tocar */
+.bt.last svg{filter:drop-shadow(0 0 5px #46c2ff) drop-shadow(0 0 3px #46c2ff)}
 .bt.new{animation:place .45s cubic-bezier(.2,1.4,.4,1)}
 @keyframes place{0%{transform:scale(1.5);opacity:0}100%{transform:scale(1);opacity:1}}
 .slot{position:absolute;border-radius:10%;border:4px dashed var(--gold);background:rgba(255,213,74,.25);
@@ -310,8 +311,6 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .opp.wide.shown .open{order:9;flex:1 0 100%;max-width:none}
 @media (max-height:640px){.sopen{grid-template-columns:repeat(2,11px)}.sopen svg{width:11px;height:22px}.sopp{gap:4px;padding:4px 0}}
 
-/* Última ficha puesta: azul la de los demás (la tuya, amarilla) */
-.bt.last.other svg{filter:drop-shadow(0 0 5px #46c2ff) drop-shadow(0 0 3px #46c2ff)}
 .bt.flying{visibility:hidden}
 /* El brazo que pone la ficha */
 .arm-layer{position:absolute;inset:0;overflow:hidden;z-index:8;pointer-events:none}
