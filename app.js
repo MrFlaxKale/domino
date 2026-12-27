@@ -1091,11 +1091,14 @@ function renderOpponents() {
     const turn = G.phase === 'play' && G.turn === i;
     const n = p.hand.length;
     const b = UI.bubbles[i];
-    return `<div class="opp${turn ? ' turn' : ''} wide${G.phase !== 'play' && UI.reviewing && n ? ' shown' : ''}">
-      <div class="who"><span class="avatar" style="background:${p.color}">${p.name[0]}</span>${p.name}${turn ? '<span class="thinking"><i></i><i></i><i></i></span>' : ''}</div>
-      ${teams && p.team === G.players[0].team ? '<span class="tag">Tu pareja</span>' : ''}
-      ${G.phase === 'play' || !UI.reviewing
-        ? `<div class="backs">${'<i></i>'.repeat(Math.min(n, 9))}</div>
+    const open = G.phase !== 'play' && UI.reviewing;
+    // Con montón puede juntar muchas fichas: van en su propia fila, a todo lo ancho, y el texto arriba.
+    // Mientras piensa, los puntos salen en el círculo, para no quitarles sitio
+    return `<div class="opp${turn ? ' turn' : ''} wide${open && n ? ' shown' : ''}${!open && MODES[G.mode].pozo ? ' two' : ''}">
+      <div class="who"><span class="avatar" style="background:${p.color}">${turn ? '<span class="thinking"><i></i><i></i><i></i></span>' : p.name[0]}</span>
+        <span class="id"><span class="nm">${p.name}</span>${teams && p.team === G.players[0].team ? '<span class="tag">Tu pareja</span>' : ''}</span></div>
+      ${!open
+        ? `<div class="backs">${'<i></i>'.repeat(n)}</div>
            <div class="count">${n} ${n === 1 ? 'ficha' : 'fichas'}</div>`
         : `<div class="open">${p.hand.map((t) => tileSVG(t[0], t[1], true)).join('') || '¡Sin fichas!'}</div>
            <div class="count"><b>${handPips(p)}</b> puntos</div>`}

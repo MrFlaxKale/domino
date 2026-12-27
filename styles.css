@@ -191,7 +191,6 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
   .home-inner .btn.big{min-height:60px;padding:14px 18px;font-size:22px}
 }
 @media (max-width:360px){
-  .opp.wide .backs{display:none}
   .opp.wide{gap:8px;padding:6px 10px}
   .opp{min-width:0}
 }
@@ -207,7 +206,6 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 /* La ficha del rival se encoge si no cabe (en vez de montarse sobre el "Montón") */
 .opp.wide{flex:1 1 auto;min-width:0}
 .opp.wide .backs{flex:0 1 auto;min-width:0;overflow:hidden}
-.opp.wide .who{flex:none}
 .opp.wide .count{flex:none}
 
 /* montón para elegir ficha */
@@ -254,6 +252,19 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
   0%{transform:translate(-50%,6px) scale(.6);opacity:0}
   100%{transform:translate(-50%,6px) scale(1);opacity:1}
 }
+/* Fichas del rival: nombre y texto se quedan con lo justo, y ellas con todo lo demás */
+.opp.wide{gap:10px}
+.opp.wide .who{flex:0 1 auto;min-width:0}
+.opp.wide .id{display:flex;flex-direction:column;align-items:flex-start;min-width:0;line-height:20px}
+.opp.wide .nm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opp.wide .tag{line-height:14px;padding:0 6px}
+.opp.wide .count{margin-left:auto}
+.backs i{box-sizing:border-box;flex:0 1 11px;min-width:0}
+.opp.wide.two{flex-wrap:wrap;align-content:center;justify-content:space-between;gap:3px 10px;padding:6px 12px}
+.opp.wide.two .backs{order:9;flex:1 0 100%}
+.opp.wide.two .who{flex:1 1 0}
+.avatar .thinking{margin:0;gap:3px}
+.avatar .thinking i{background:#fff}
 /* El recuadro del rival (uno contra uno) tiene ancho fijo: no cambia al robar, y el cartel no se mueve */
 .opp.wide{flex:1 1 0}
 /* Solo se anima al aparecer; al redibujar la pantalla no vuelve a "saltar" */
