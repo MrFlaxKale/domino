@@ -280,10 +280,10 @@ function place(pi, tile, side) {
    Aquí se mueven como un brazo de verdad: hombro, codo, muñeca y dedos.
    La jugada ya está decidida cuando empieza; si algo la interrumpe (menú, cambiar de app…),
    settleFly() la termina al instante para que la partida nunca se quede a medias. */
-const FLY_MS = 1270;                                        // desde que aparece el brazo hasta el golpe (los rivales, algo menos)
-/* Momentos de la jugada, en partes del total: alarga la mano, coge la ficha, la lleva, espera un instante
-   encima de su sitio, sube el antebrazo y… el golpe es el final */
-const STEPS = { mine: [0.2, 0.26, 0.61, 0.76, 0.905], other: [0, 0, 0.55, 0.72, 0.89] };
+const FLY_MS = 1120;                                        // desde que aparece el brazo hasta el golpe (los rivales, algo menos)
+/* Momentos de la jugada, en partes del total: alarga la mano, coge la ficha y la lleva hasta su sitio (3.º).
+   El antebrazo empieza a subir (4.º) antes de llegar, para que sea un solo gesto; arriba del todo (5.º), cae: el golpe es el final */
+const STEPS = { mine: [0.225, 0.295, 0.75, 0.58, 0.885], other: [0, 0, 0.7, 0.49, 0.87] };
 const RAISE = 0.62;                                         // cuánto sube el antebrazo sobre el codo (radianes)
 const HOLD_MS = 170, BACK_MS = 470;                         // mano apoyada tras el golpe, y retirada
 /* grip: dónde queda el centro de la ficha respecto a la muñeca (cm), de mano plana a mano cerrada.
@@ -345,12 +345,12 @@ function armPath(f, t) {
   if (t < a) {                                    // alarga la mano hacia la ficha
     const k = seg(0, a); p = between(rest, start, ease.out(k)); z = mix(0.5, 0, ease.inOut(k)); frame = k < 0.75 ? mix(0, 3, k / 0.75) : mix(3, 6, (k - 0.75) * 4);
   } else if (t < b) { p = start; z = 0; frame = mix(6, 8, seg(a, b)); }
-  else if (t < c) {                               // la lleva hasta encima de su sitio, en una curva suave
+  else if (t < d) {                               // la lleva hasta su sitio y, sin pararse, va subiendo el antebrazo: es un solo gesto
     const k = seg(b, c), q = ease.inOut(k), arc = Math.sin(Math.PI * q) * 3 * u * style.swing;
     p = between(start, to, q); p.x += side.x * arc; p.y += side.y * arc;
     z = mix(reach ? 0 : 0.5, low, ease.out(k)); wind = ease.inOut(k) * 0.4; frame = 8; carry = q;
-  } else if (t < e) { p = to; z = low; wind = 0.4; frame = 8; carry = 1; }                       // espera un instante
-  else if (t < d) { p = to; z = low; wind = 0.4; frame = 8; carry = 1; up = Math.sin(ease.inOut(seg(e, d)) * Math.PI / 2); }   // sube el antebrazo
+    up = ease.inOut(seg(e, d));
+  }
   else if (t < hit) {                             // ¡y golpe!
     const k = seg(d, hit), q = k * k * (1.6 - 0.6 * k); p = to; up = 1 - q; z = low * (1 - q); wind = 0.4 * (1 - q); frame = mix(8, 5, q); carry = 1;
   } else {
