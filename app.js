@@ -408,6 +408,13 @@ function drawArm(f, t) {
     const lean = (big) => `rotate(${h}deg) scale(${k * big},${k * big * o.tilt}) rotate(${rot - h}deg)`;       // se inclina con la mano
     f.tile.style.transform = `translate(${o.p.x}px,${o.p.y}px) ${lean(o.near)}`;
     f.tileSh.style.transform = `translate(${s.x}px,${s.y}px) ${lean(1)}`;
+    // Al subir el antebrazo la ficha se inclina y asoma su canto por el lado de los dedos. De frente, desde arriba, no se ve
+    const L = 0.36 * f.tw * Math.sqrt(1 - o.tilt * o.tilt) / o.tilt, a = o.hand - rot * Math.PI / 180, edge = [];
+    if (L > 0.4) {
+      const n = Math.ceil(L / 1.2);
+      for (let i = 1; i <= n; i++) edge.push(`${(Math.sin(a) * L * i / n).toFixed(2)}px ${(-Math.cos(a) * L * i / n).toFixed(2)}px 0 ${i < n ? '-.3px #e6dcc2' : '.4px #5b4a36'}`);
+    }
+    f.tile.style.boxShadow = edge.join();
   }
   if (!sh || !sh.ready) return;
   const put = (ctx, shadow, part, frame, at, a, kx, ky) => {
@@ -494,10 +501,11 @@ function flyTile(pi, tile, from, after) {
   const box = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.style.cssText = `width:${r.width}px;height:${r.height}px;left:${-r.width / 2}px;top:${-r.height / 2}px`; d.innerHTML = html; ARM.tiles.appendChild(d); return d; };
   const f = UI.fly;
   Object.assign(f, {
-    ...armSetup(seat, arm, W, H, tw, to, from), game: G, round: G.round, after, name, rot0,
+    ...armSetup(seat, arm, W, H, tw, to, from), game: G, round: G.round, after, name, rot0, tw,
     k0: from ? from.w / tw : 1, hit: FLY_MS * (from ? 1 : 0.85),
     tileSh: box('fly-shadow', ''), tile: box('fly-tile', el.querySelector('svg').outerHTML), t0: performance.now(),
   });
+  f.tile.style.borderRadius = tw * 0.14 + 'px';
   f.grab = from ? f.hit * STEPS.mine[1] : 0;
   f.tile.style.visibility = f.tileSh.style.visibility = 'hidden';
   f.take = () => {                                          // la mano la coge: deja su hueco entre las demás
