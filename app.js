@@ -1358,10 +1358,10 @@ function openDialog(html, handler, closable = true) {
   $('#overlay').hidden = false;
 }
 function closeDialog() { $('#overlay').hidden = true; dialogHandler = null; }
-function confirmDialog(text, yes, onYes) {
+function confirmDialog(text, yes, onYes, no = 'No, volver') {
   openDialog(`<h2>${text}</h2>
     <button class="btn big red" data-act="yes">${yes}</button>
-    <button class="btn big ghost" data-act="no">No, volver</button>`,
+    <button class="btn big ghost" data-act="no">${no}</button>`,
   (a) => { closeDialog(); if (a === 'yes') onYes(); });
 }
 function openMenu() {
@@ -1483,18 +1483,20 @@ function buildSettings() {
   const preview = () => { $('#colorPreview').innerHTML = [[1, 2], [3, 4], [5, 6]].map(([a, b]) => tileSVG(a, b, true)).join(''); };
   seg($('#segColors'), [[false, 'Negros'], [true, 'De colores']], settings.colors, (v) => { settings.colors = v; saveSettings(); preview(); });
   preview();
-  // Un nombre por personaje
+  // Un nombre por personaje. El botón de volver a los de siempre solo sale si se ha cambiado alguno
+  const resetBtn = () => { $('#btnResetNames').hidden = PEOPLE.every((w) => nameOf(w) === DEFAULT_NAMES[w]); };
+  resetBtn();
   $('#nameList').innerHTML = PEOPLE.map((w) => `<label>${faceHTML(w, '')}<input data-who="${w}" maxlength="12" autocomplete="off" enterkeyhint="done" aria-label="Nombre de ${ARMS[w].title}" placeholder="${DEFAULT_NAMES[w]}" value="${nameOf(w)}"></label>`).join('');
   $$('#nameList input').forEach((el) => {
     const w = el.dataset.who;
-    el.oninput = () => { settings.names = Object.assign({}, settings.names, { [w]: el.value }); saveSettings(); applyNames(); };
+    el.oninput = () => { settings.names = Object.assign({}, settings.names, { [w]: el.value }); saveSettings(); applyNames(); resetBtn(); };
     el.onblur = () => { el.value = nameOf(w); };
     el.onkeydown = (e) => { if (e.key === 'Enter') el.blur(); };
   });
-  $('#btnResetNames').onclick = () => {
-    settings.names = {}; saveSettings(); applyNames();
+  $('#btnResetNames').onclick = () => confirmDialog('¿Poner los nombres de siempre?<br><small>Se borrarán los que has cambiado.</small>', 'Sí, ponerlos', () => {
+    settings.names = {}; saveSettings(); applyNames(); resetBtn();
     $$('#nameList input').forEach((el) => { el.value = nameOf(el.dataset.who); });
-  };
+  }, 'No, dejarlos así');
 }
 /* Quién eres: solo se elige antes de empezar una partida nueva */
 function showMe() { $('#btnMe').innerHTML = `${faceHTML(myWho(), '')}<span><b>${myName() || 'Tú'}</b><span>Toca para cambiar</span></span>`; }

@@ -63,8 +63,8 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .seg button{flex:1 1 0;min-width:70px;min-height:60px;border-radius:14px;border:3px solid transparent;
   background:rgba(255,255,255,.12);font-size:21px;font-weight:700}
 .seg button.sel{border-color:var(--gold);background:rgba(255,213,74,.25)}
-/* «¡Empezar!» siempre a la vista, debajo de la lista */
-.setup-foot{flex:none;display:flex;flex-direction:column;padding:12px 18px calc(16px + env(safe-area-inset-bottom));background:rgba(0,0,0,.25);box-shadow:0 -4px 14px rgba(0,0,0,.2)}
+/* El botón principal («¡Empezar!», «Listo») siempre a la vista, debajo de lo que se desliza */
+.foot{flex:none;display:flex;flex-direction:column;padding:12px 18px calc(16px + env(safe-area-inset-bottom));background:rgba(0,0,0,.25);box-shadow:0 -4px 14px rgba(0,0,0,.2)}
 .color-preview{display:flex;gap:10px;justify-content:center;margin-top:16px}
 .color-preview svg{width:44px;height:88px}
 
@@ -212,7 +212,10 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .my-name{display:block;text-align:left;font-size:20px;font-weight:700}
 .my-name small{font-size:16px;font-weight:400}
 .my-name input{scroll-margin-bottom:110px;margin-top:6px;background:#fff;border-color:#d9cba6}
-#btnResetNames{margin-top:16px;font-size:20px}
+#btnResetNames{margin-top:4px;font-size:19px}
+#btnResetNames[hidden]{display:none}
+/* Con el teclado abierto, todo el sitio para el nombre que se escribe */
+@media (max-height:560px){#settings:has(input:focus) .foot{display:none}}
 /* La ficha del rival se encoge si no cabe (en vez de montarse sobre el "Montón") */
 .opp.wide{flex:1 1 auto;min-width:0}
 .opp.wide .backs{flex:0 1 auto;min-width:0;overflow:hidden}
