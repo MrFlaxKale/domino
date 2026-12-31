@@ -321,14 +321,14 @@ const HOLD_MS = 170, BACK_MS = 470;                         // mano apoyada tras
    long: manga larga (la mano sale de dentro). lift y swing: cuánto levanta la ficha y cuánta curva hace */
 const ARMS = {
   abuelo: { title: 'El abuelo', color: '#2fae6b', seat: 0, lift: 1, swing: 1, grip: [[-0.88, 15.9], [-1.61, 15], [-2.11, 14.28], [-2.46, 13.86]], knock: [-0.66, 9.58] },
-  ana: { title: 'Ana', color: '#e2574c', seat: 2, lift: 0.9, swing: 1.3, grip: [[-0.78, 15.67], [-1.43, 14.79], [-1.85, 14.1], [-2.11, 13.7]] },
-  pepe: { title: 'Pepe', color: '#8e5bd6', seat: 1, lift: 1.25, swing: 0.6, grip: [[-0.96, 15.9], [-1.77, 15], [-2.35, 14.28], [-2.77, 13.86]] },
-  carmen: { title: 'Carmen', color: '#2f8fe6', seat: 2, lift: 0.9, swing: 1.2, long: true, grip: [[-0.82, 15.67], [-1.49, 14.79], [-1.94, 14.1], [-2.24, 13.7]] },
-  abuela: { title: 'La abuela', color: '#c07ab0', seat: 0, lift: 0.85, swing: 1.2, long: true, grip: [[-0.78, 15.67], [-1.43, 14.79], [-1.85, 14.1], [-2.11, 13.7]] },
-  sombrero: { title: 'El del sombrero', color: '#5fa889', seat: 0, lift: 1.1, swing: 0.8, grip: [[-0.91, 15.9], [-1.67, 15], [-2.21, 14.28], [-2.58, 13.86]] },
-  gorra: { title: 'El de la gorra', color: '#e0b020', seat: 0, lift: 1.2, swing: 1.1, long: true, grip: [[-0.84, 15.9], [-1.54, 15], [-2, 14.28], [-2.31, 13.86]] },
-  flequillo: { title: 'La del flequillo', color: '#22a39a', seat: 0, lift: 0.95, swing: 1.4, long: true, grip: [[-0.77, 15.67], [-1.4, 14.79], [-1.82, 14.1], [-2.07, 13.7]] },
-  luis: { title: 'Luis', color: '#f08a24', seat: 3, lift: 1.1, swing: 0.9, long: true, left: true, grip: [[-0.87, 15.9], [-1.58, 15], [-2.08, 14.28], [-2.41, 13.86]] },
+  ana: { title: 'Ana', color: '#e2574c', seat: 2, lift: 0.9, swing: 1.3, grip: [[-0.78, 15.67], [-1.43, 14.79], [-1.85, 14.1], [-2.11, 13.7]], knock: [-0.57, 9.55] },
+  pepe: { title: 'Pepe', color: '#8e5bd6', seat: 1, lift: 1.25, swing: 0.6, grip: [[-0.96, 15.9], [-1.77, 15], [-2.35, 14.28], [-2.77, 13.86]], knock: [-0.74, 9.58] },
+  carmen: { title: 'Carmen', color: '#2f8fe6', seat: 2, lift: 0.9, swing: 1.2, long: true, grip: [[-0.82, 15.67], [-1.49, 14.79], [-1.94, 14.1], [-2.24, 13.7]], knock: [-0.6, 9.55] },
+  abuela: { title: 'La abuela', color: '#c07ab0', seat: 0, lift: 0.85, swing: 1.2, long: true, grip: [[-0.78, 15.67], [-1.43, 14.79], [-1.85, 14.1], [-2.11, 13.7]], knock: [-0.57, 9.55] },
+  sombrero: { title: 'El del sombrero', color: '#5fa889', seat: 0, lift: 1.1, swing: 0.8, grip: [[-0.91, 15.9], [-1.67, 15], [-2.21, 14.28], [-2.58, 13.86]], knock: [-0.69, 9.58] },
+  gorra: { title: 'El de la gorra', color: '#e0b020', seat: 0, lift: 1.2, swing: 1.1, long: true, grip: [[-0.84, 15.9], [-1.54, 15], [-2, 14.28], [-2.31, 13.86]], knock: [-0.62, 9.58] },
+  flequillo: { title: 'La del flequillo', color: '#22a39a', seat: 0, lift: 0.95, swing: 1.4, long: true, grip: [[-0.77, 15.67], [-1.4, 14.79], [-1.82, 14.1], [-2.07, 13.7]], knock: [-0.56, 9.55] },
+  luis: { title: 'Luis', color: '#f08a24', seat: 3, lift: 1.1, swing: 0.9, long: true, left: true, grip: [[-0.87, 15.9], [-1.58, 15], [-2.08, 14.28], [-2.41, 13.86]], knock: [-0.65, 9.58] },
 };
 const ARM_CELLS = { hand: { x: -8, y: -4, w: 15, h: 24, ppc: 24 }, fore: { x: -7, y: -31, w: 14, h: 35, ppc: 20, sx: 1800, sy: 0 }, upper: { x: -8, y: -44, w: 16, h: 50, ppc: 14, sx: 2080, sy: 0 } };
 const FORE_CM = 25, UPPER_CM = 30;
@@ -603,11 +603,11 @@ function knock(pi, after) {
   if (!canFly() || !arm.knock || !sh || !sh.ready) { after(); return; }
   const at = (q) => { const r = $(q).getBoundingClientRect(), L = $('#armLayer').getBoundingClientRect(); return { left: r.left - L.left, right: r.right - L.left, top: r.top - L.top, bottom: r.bottom - L.top, w: L.width, h: L.height }; };
   const B = at('#boardWrap'), W = B.w, H = B.h, tile = $('#board .bt'), tw = tile ? Math.min(tile.offsetWidth, tile.offsetHeight) : 0;
-  // Toca en el borde de la mesa, delante de él, sin tapar su cara ni el aviso «Paso»
+  // Toca en el borde de la mesa, delante de él y por el lado de su mano: nadie cruza el brazo para pasar
   const { u, side } = armSetup(seat, arm, W, H, tw, { x: 0, y: 0 });
   let to;
   if (seat === 0) to = { x: W / 2 + side.x * W * 0.24, y: B.bottom - 2 * u };
-  else if (seat === 2) to = { x: W * 0.85, y: B.top + 2.5 * u };
+  else if (seat === 2) to = { x: W / 2 + side.x * W * 0.24, y: B.top + 2.5 * u };
   else {
     const c = at(seat === 1 ? '#sideR .sopp' : '#sideL .sopp');
     to = { x: seat === 1 ? B.right - 2.5 * u : B.left + 2.5 * u, y: clamp(side.y < 0 ? c.top - 5 * u : c.bottom + 5 * u, B.top + 4 * u, B.bottom - 4 * u) };
@@ -1206,7 +1206,7 @@ function renderOpponents() {
            <div class="count">${n} ${n === 1 ? 'ficha' : 'fichas'}</div>`
         : `<div class="open">${p.hand.map((t) => tileSVG(t[0], t[1], true)).join('') || '¡Sin fichas!'}</div>
            <div class="count"><b>${handPips(p)}</b> puntos</div>`}
-      ${b ? `<div class="bubble${Date.now() - (UI.bubbleAt[i] || 0) < 80 ? " anim" : ""}">${b}</div>` : ""}
+      ${b ? `<div class="bubble${b === 'Paso' ? (ARMS[armOf(i)].left ? ' to-left' : ' to-right') : ''}${Date.now() - (UI.bubbleAt[i] || 0) < 80 ? " anim" : ""}">${b}</div>` : ""}
     </div>`;
   }).join('') + (MODES[G.mode].pozo
     ? `<div class="opp pozo"><div class="who">Montón</div><div class="count"><b>${G.pozo.length}</b> ${G.pozo.length === 1 ? 'ficha' : 'fichas'}</div></div>`

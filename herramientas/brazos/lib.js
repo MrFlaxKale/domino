@@ -32,7 +32,7 @@ function rig(c,p){
  const add=(p,d,l)=>p.map((v,i)=>v+d[i]*l); const j2=add(j1,dir(a1-6,dz),3.5*ln), j3=add(j2,dir(a2-6,dz+6),2.45*ln);
  J.push([-1.45*w,1.4,-.5],j1,j2,j3); R.push(1.3*th,1.06*th,.93*th,.72*th);
  for(let i=0;i<4;i++){let q=[m[i][0]*w,m[i][1],m[i][2]],z=0;J.push(q);R.push(rr[i][0]*th);for(let k=0;k<3;k++){z+=p.f[i][k+1];q=add(q,dir(p.f[i][0]+m[i][0]*1.2,z),L[i][k]*ln);J.push(q);R.push(rr[i][k+1]*th);}}
- return {J,R,flex:[.3,...p.f.map(r=>Math.max(0,Math.min(1,r[2]/45)))]};
+ return {J,R,puno:p.puno,flex:[.3,...p.f.map(r=>Math.max(0,Math.min(1,r[2]/45)))]};
 }
 let gl,prog,cv,FS,progs={},log=[];
 function init(fs){FS=fs;cv=document.createElement('canvas');gl=cv.getContext('webgl2',{premultipliedAlpha:false,preserveDrawingBuffer:true,antialias:false});return !!gl;}
@@ -57,7 +57,7 @@ if(c.piece===1&&part===2)gl.uniform1f(u('uSleeveY'),12);
 function hair(x,c,part,box,ppc,r){let s=7+part*31;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;const X=v=>(v-box[0])*ppc,Y=v=>(box[3]-v)*ppc;x.save();x.globalCompositeOperation='source-atop';x.lineCap='round';x.strokeStyle=c.hair.col;
  const one=(px,py,l,a,al)=>{const b=(rnd()-.5)*.9;x.globalAlpha=al*c.hair.a*(.45+.55*rnd());x.lineWidth=ppc*(.028+.022*rnd());x.beginPath();x.moveTo(X(px),Y(py));x.quadraticCurveTo(X(px+Math.sin(a)*l*.5),Y(py+Math.cos(a)*l*.5),X(px+Math.sin(a+b)*l),Y(py+Math.cos(a+b)*l));x.stroke();};
  if(part===0){for(let i=0;i<c.hair.n*.10;i++){const g=Math.sqrt(-2*Math.log(rnd()+1e-6))*Math.cos(6.283*rnd()),py=-2+Math.pow(rnd(),1.7)*8.5,px=1.1+g*1.25;if(Math.abs(px)>3)continue;one(px,py,.5+rnd()*.45,.35+.5*(rnd()-.3)+px*.12,.50*(1-Math.max(0,py)/9));}
-  for(let f=1;f<5;f++)for(let i=0;i<Math.min(16,c.hair.n*.006);i++){const a=r.J[f*4],b=r.J[f*4+1],t=.25+.5*rnd();one(lerp(a[0],b[0],t)+(rnd()-.5)*.8,lerp(a[1],b[1],t),.45+rnd()*.3,.4*(rnd()-.3),.6);}}
+  if(!r.puno)for(let f=1;f<5;f++)for(let i=0;i<Math.min(16,c.hair.n*.006);i++){const a=r.J[f*4],b=r.J[f*4+1],t=.25+.5*rnd();one(lerp(a[0],b[0],t)+(rnd()-.5)*.8,lerp(a[1],b[1],t),.45+rnd()*.3,.4*(rnd()-.3),.6);}}
  if(part===1)for(let i=0;i<c.hair.n;i++){const py=1-Math.pow(rnd(),.85)*30,wd=(2.9+1.4*Math.min(1,Math.max(0,-py)/15))*c.wide*(c.piece===2?1:1),u=rnd()*2-1,f=Math.min(1,.3+Math.max(0,-py)/7)*Math.min(1,(29+py)/5);if(f>0)one(u*wd,py,.7+rnd()*.7,.55+(rnd()-.5)*1.1+(u>0?.25:-.35),f);}
  if(part===2)for(let i=0;i<c.hair.n*.3;i++){const py=3-rnd()*(2.4-c.sy);one((rnd()*2-1)*4.4*c.wide,py,.6+rnd()*.5,(rnd()-.5)*1.4,.6*Math.min(1,(3.2-py)/3));}
  x.restore();}
