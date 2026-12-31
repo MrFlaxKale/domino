@@ -326,12 +326,17 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .four .table-row .board-wrap{margin:4px 3px}
 .side{width:40px;flex:none;display:flex;align-items:center;justify-content:center}
 .side[hidden]{display:none}
-.sopp{position:relative;width:40px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;
-  border-radius:14px;background:rgba(0,0,0,.18);border:3px solid transparent;transition:border-color .2s, background .2s}
+.sopp{position:relative;width:48px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 0;
+  border-radius:14px;background:rgba(0,0,0,.18);border:2px solid transparent;transition:border-color .2s, background .2s}
+/* Algo más ancha que su hueco, para que quepa el nombre: se arrima al borde y a la mesa sin moverla */
+.sopp.left{margin:0 -5px 0 -3px}
+.sopp.right{margin:0 -3px 0 -5px}
 .sopp.turn{border-color:var(--gold);background:rgba(255,213,74,.15)}
 .sopp .avatar{width:30px;height:30px;font-size:16px}
 .sopp .avatar .face{inset:-3px}
 .sopp .avatar .thinking{right:auto;left:50%;transform:translateX(-50%)}
+.sname{width:44px;margin:3px 0 -1px;letter-spacing:-.02em;font-weight:700;line-height:1.15;color:#fff;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.sname span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sbacks{display:flex;flex-direction:column;gap:2px}
 .sbacks i{display:block;width:20px;height:9px;border-radius:2px;background:linear-gradient(135deg,#fffef9,#e3d8bb);border:1px solid #5b4a36}
 .snum{font-size:20px;font-weight:800;color:#fff;line-height:1;display:flex;flex-direction:column;align-items:center}
@@ -366,7 +371,9 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 /* Al acabar la mano, las fichas del de arriba van en fila bajo su nombre (antes se apilaban y empujaban la pantalla) */
 .opp.wide.shown{flex-wrap:wrap;justify-content:center;gap:4px 12px}
 .opp.wide.shown .open{order:9;flex:1 0 100%;max-width:none}
-@media (max-height:640px){.sopen{grid-template-columns:repeat(2,11px)}.sopen svg{width:11px;height:22px}.sopp{gap:4px;padding:4px 0}}
+@media (max-height:640px){.sopen{grid-template-columns:repeat(3,13px)}.sopen svg{width:13px;height:26px}.sopp{gap:4px;padding:4px 0}}
+/* Móvil tumbado: a los lados basta con la cara, el nombre y el número */
+@media (max-height:480px){.sbacks{display:none}}
 
 .bt.flying{visibility:hidden}
 /* El brazo que pone la ficha */
@@ -383,6 +390,7 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .status-row{display:flex;align-items:center;justify-content:center;gap:10px;height:66px;flex:none;padding:0 10px}
 .status-row .status{min-height:0;padding:0 4px;line-height:1.15}
 .status-row .actions{margin:0;flex:none}
+@media (max-width:340px){.actions .btn,.actions.final .btn.primary{font-size:18px;padding:11px 10px}}
 .status-row.has-act:not(.review) .status{font-size:20px}
 .status-row.review{height:auto;flex-direction:column;gap:8px;padding:8px 8px 4px}
 .status-row.review .actions{align-self:stretch}

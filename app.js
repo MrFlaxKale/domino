@@ -1155,6 +1155,21 @@ function renderOpponents() {
     : '');
 }
 
+/* Nombre bajo la cara de los jugadores de los lados: la letra más grande que quepa en el hueco.
+   Si son dos palabras y en una línea quedarían muy pequeñas, van en dos líneas. */
+const SIDE_NAME = { width: 43.5, spacing: -0.02, max: 15, min: 11, wrap: 12.3 };
+let nameCtx = null;
+function sideNameHTML(name) {
+  if (!nameCtx) nameCtx = document.createElement('canvas').getContext('2d');
+  nameCtx.font = `700 100px ${getComputedStyle(document.body).fontFamily}`;
+  const fit = (text) => SIDE_NAME.width / (nameCtx.measureText(text).width / 100 + text.length * SIDE_NAME.spacing || 1);
+  const words = name.trim().split(/\s+/);
+  const two = words.length > 1 && fit(name) < SIDE_NAME.wrap;
+  const lines = two ? [words[0], words.slice(1).join(' ')] : [name];
+  const size = Math.floor(10 * Math.max(SIDE_NAME.min, Math.min(SIDE_NAME.max, ...lines.map(fit)))) / 10;
+  return `<div class="sname" style="font-size:${size}px">${lines.map((l) => `<span>${l}</span>`).join('')}</div>`;
+}
+
 function sideHTML(i, where) {
   const p = G.players[i];
   const turn = G.phase === 'play' && G.turn === i;
@@ -1165,6 +1180,7 @@ function sideHTML(i, where) {
     : `<div class="sopen">${p.hand.map((t) => tileSVG(t[0], t[1], true)).join('')}</div><div class="snum">${handPips(p)}<small>pts</small></div>`;
   return `<div class="sopp ${where}${turn ? ' turn' : ''}">
     ${avatarHTML(i, turn)}
+    ${sideNameHTML(p.name)}
     ${body}
     ${b ? `<div class="sbubble${Date.now() - (UI.bubbleAt[i] || 0) < 80 ? ' anim' : ''}"><b>${p.name}</b>${b}</div>` : ''}
   </div>`;
