@@ -1,9 +1,10 @@
 /* Guarda el juego en el teléfono para que funcione sin internet.
    Muestra siempre la copia guardada y, si hay internet, la actualiza para la próxima vez. */
-const CACHE = 'domino-v20';
+const CACHE = 'domino-v21';
 const FILES = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
-  './arms/abuelo.webp', './arms/ana.webp', './arms/pepe.webp', './arms/carmen.webp', './arms/luis.webp'];
+  './arms/abuelo.webp', './arms/ana.webp', './arms/pepe.webp', './arms/carmen.webp', './arms/luis.webp',
+  './faces/abuelo.webp', './faces/ana.webp', './faces/pepe.webp', './faces/carmen.webp', './faces/luis.webp'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));

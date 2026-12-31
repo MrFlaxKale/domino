@@ -38,6 +38,9 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .home-inner{margin:auto;width:min(92%,440px);display:flex;flex-direction:column;gap:16px;align-items:stretch;text-align:center}
 .logo{width:90px;height:180px;margin:0 auto;filter:drop-shadow(0 8px 12px rgba(0,0,0,.4));transform:rotate(-8deg)}
 .logo svg{width:100%;height:100%}
+.logo-box{position:relative;width:fit-content;margin:0 auto}
+.logo-face{position:absolute;left:72%;bottom:-4px;width:84px;height:84px}
+.logo-face .face{width:100%;height:100%;box-shadow:0 0 0 4px #fffaf0,0 5px 12px rgba(0,0,0,.45)}
 h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0,0,.3)}
 .tagline{margin:0 0 10px;color:var(--muted);font-size:22px}
 
@@ -81,7 +84,7 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .opp.turn{border-color:var(--gold);background:rgba(255,213,74,.15)}
 .opp .who{display:flex;align-items:center;gap:8px;font-weight:700;font-size:19px}
 .avatar{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  font-weight:800;font-size:18px;color:#fff;flex:none}
+  font-weight:800;font-size:18px;color:#fff;flex:none;position:relative}
 .opp .count{font-size:16px;color:var(--muted);white-space:nowrap}
 .opp .tag{font-size:13px;background:var(--blue);color:#fff;border-radius:8px;padding:1px 7px}
 .backs{display:flex;gap:2px;height:22px}
@@ -150,7 +153,9 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .dialog .btn.ghost{background:#efe7d2;color:#2a1c10;border:none;box-shadow:0 4px 0 #c9bd9f}
 .dialog .btn.primary{box-shadow:0 4px 0 var(--gold-dark)}
 .res-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid #e3d9bf}
-.res-row .nm{font-weight:800;min-width:80px;font-size:19px}
+.res-row{gap:6px 3px}
+.res-row .face{width:32px;height:32px;margin:2px 5px 2px 2px;font-size:16px;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.3)}
+.res-row .nm{font-weight:800;min-width:70px;margin-right:3px;font-size:19px}
 .res-row .pts{margin-left:auto;font-weight:800;font-size:19px}
 .res-row svg{width:22px;height:44px}
 .res-scores{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
@@ -185,6 +190,7 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .home-inner{padding:20px 0 28px}
 @media (max-height:720px){
   .logo{width:64px;height:128px}
+  .logo-face{width:66px;height:66px}
   h1{font-size:44px}
   .tagline{font-size:19px;margin-bottom:4px}
   .home-inner{gap:12px}
@@ -263,8 +269,19 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .opp.wide.two{flex-wrap:wrap;align-content:center;justify-content:space-between;gap:3px 10px;padding:6px 12px}
 .opp.wide.two .backs{order:9;flex:1 0 100%}
 .opp.wide.two .who{flex:1 1 0}
-.avatar .thinking{margin:0;gap:3px}
-.avatar .thinking i{background:#fff}
+/* La cara de cada jugador, en un círculo de su color. En la mesa sobresale un poco de su hueco, para que se vea grande sin mover nada */
+.face{display:flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden;font-weight:800;color:#fff;flex:none;
+  background-image:radial-gradient(circle at 35% 25%,rgba(255,255,255,.68),rgba(255,255,255,.28));box-shadow:0 0 0 2px rgba(255,255,255,.88),0 2px 5px rgba(0,0,0,.35)}
+.face img{display:block;width:100%;height:100%}
+.avatar .face{position:absolute;inset:-4px}
+.opp .who{gap:13px}
+.avatar .thinking{position:absolute;right:-9px;bottom:-7px;margin:0;gap:2px;padding:4px 5px;border-radius:9px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.avatar .thinking i{width:5px;height:5px;background:#3a2c20}
+/* Con montón el recuadro tiene dos filas: la cara ocupa las dos */
+.opp.wide.two{padding-left:72px}
+.opp.wide.two .avatar{position:absolute;left:10px;top:50%;width:52px;height:52px;margin-top:-26px}
+.opp.wide.two .avatar .face{inset:0}
+.opp.wide.two .avatar .thinking{right:-6px;bottom:-3px}
 /* El recuadro del rival (uno contra uno) tiene ancho fijo: no cambia al robar, y el cartel no se mueve */
 .opp.wide{flex:1 1 0}
 /* Solo se anima al aparecer; al redibujar la pantalla no vuelve a "saltar" */
@@ -291,7 +308,8 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
   border-radius:14px;background:rgba(0,0,0,.18);border:3px solid transparent;transition:border-color .2s, background .2s}
 .sopp.turn{border-color:var(--gold);background:rgba(255,213,74,.15)}
 .sopp .avatar{width:30px;height:30px;font-size:16px}
-.sopp .thinking{margin:0}
+.sopp .avatar .face{inset:-3px}
+.sopp .avatar .thinking{right:auto;left:50%;transform:translateX(-50%)}
 .sbacks{display:flex;flex-direction:column;gap:2px}
 .sbacks i{display:block;width:20px;height:9px;border-radius:2px;background:linear-gradient(135deg,#fffef9,#e3d8bb);border:1px solid #5b4a36}
 .snum{font-size:20px;font-weight:800;color:#fff;line-height:1;display:flex;flex-direction:column;align-items:center}

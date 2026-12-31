@@ -299,6 +299,15 @@ const ARM_CELLS = { hand: { x: -8, y: -4, w: 15, h: 24, ppc: 24 }, fore: { x: -7
 const FORE_CM = 25, UPPER_CM = 30;
 const ARM = { list: [], raf: 0, sheets: {} };
 const armOf = (pi) => (G.players.length === 2 ? ['abuelo', 'ana'] : ['abuelo', 'pepe', 'carmen', 'luis'])[pi];
+/* La cara de cada jugador (faces/*.webp): la misma persona que su brazo, sobre un fondo de su color.
+   Se guardan ya cargadas para que no parpadeen al redibujar la pantalla. Si una no carga, sale la inicial */
+const FACES = {};
+function loadFaces() { for (const n of Object.keys(ARMS)) if (!FACES[n]) { FACES[n] = new Image(); FACES[n].src = `faces/${n}.webp`; } }
+function faceHTML(who, color, name) {
+  return `<span class="face" style="background-color:${color}"><img src="faces/${who}.webp" alt="${name}" decoding="sync" onerror="this.replaceWith(this.alt.slice(0, 1))"></span>`;
+}
+const THINKING = '<span class="thinking"><i></i><i></i><i></i></span>';
+const avatarHTML = (pi, turn) => `<span class="avatar">${faceHTML(armOf(pi), G.players[pi].color, G.players[pi].name)}${turn ? THINKING : ''}</span>`;
 const mix = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = { out: (t) => 1 - Math.pow(1 - t, 3), inOut: (t) => t * t * (3 - 2 * t), in: (t) => t * t * t };
@@ -888,8 +897,8 @@ function showRoundDialog(quiet) {
       sub = `Gana ${r.winner === 0 ? 'quien menos puntos tiene: ¡tú!' : 'quien menos puntos tiene: ' + wname}`;
     }
   }
-  const rows = r.hands.map((h) =>
-    `<div class="res-row"><span class="nm">${h.name}</span>${h.hand.map((t) => tileSVG(t[0], t[1], true)).join('') || '<span>—</span>'}<span class="pts">${h.pips} pts</span></div>`
+  const rows = r.hands.map((h, i) =>
+    `<div class="res-row">${faceHTML(armOf(i), G.players[i].color, h.name)}<span class="nm">${h.name}</span>${h.hand.map((t) => tileSVG(t[0], t[1], true)).join('') || '<span>—</span>'}<span class="pts">${h.pips} pts</span></div>`
   ).join('');
   const scores = G.scores.map((s, t) => `<div>${teamName(t)}<b>${s}</b></div>`).join('');
   const html = `
@@ -1101,9 +1110,9 @@ function renderOpponents() {
     const b = UI.bubbles[i];
     const open = G.phase !== 'play' && UI.reviewing;
     // Con montón puede juntar muchas fichas: van en su propia fila, a todo lo ancho, y el texto arriba.
-    // Mientras piensa, los puntos salen en el círculo, para no quitarles sitio
+    // Mientras piensa, los puntos salen en una burbujita junto a la cara, para no quitarles sitio
     return `<div class="opp${turn ? ' turn' : ''} wide${open && n ? ' shown' : ''}${!open && MODES[G.mode].pozo ? ' two' : ''}">
-      <div class="who"><span class="avatar" style="background:${p.color}">${turn ? '<span class="thinking"><i></i><i></i><i></i></span>' : p.name[0]}</span>
+      <div class="who">${avatarHTML(i, turn)}
         <span class="id"><span class="nm">${p.name}</span>${teams && p.team === G.players[0].team ? '<span class="tag">Tu pareja</span>' : ''}</span></div>
       ${!open
         ? `<div class="backs">${'<i></i>'.repeat(n)}</div>
@@ -1126,8 +1135,7 @@ function sideHTML(i, where) {
     ? `<div class="sbacks">${'<i></i>'.repeat(Math.min(n, 9))}</div><div class="snum">${n}</div>`
     : `<div class="sopen">${p.hand.map((t) => tileSVG(t[0], t[1], true)).join('')}</div><div class="snum">${handPips(p)}<small>pts</small></div>`;
   return `<div class="sopp ${where}${turn ? ' turn' : ''}">
-    <span class="avatar" style="background:${p.color}">${p.name[0]}</span>
-    ${turn ? '<span class="thinking"><i></i><i></i><i></i></span>' : ''}
+    ${avatarHTML(i, turn)}
     ${body}
     ${b ? `<div class="sbubble${Date.now() - (UI.bubbleAt[i] || 0) < 80 ? ' anim' : ''}"><b>${p.name}</b>${b}</div>` : ''}
   </div>`;
@@ -1481,7 +1489,9 @@ function init() {
   injectDefs();
   // La ficha del inicio es el logo: siempre con los puntos negros, elija lo que elija en Ajustes
   const colors = settings.colors; settings.colors = false;
+  loadFaces();
   $('#logoTile').innerHTML = tileSVG(6, 5, true);
+  $('#logoFace').innerHTML = faceHTML('abuelo', PLAYERS2[0].color, '');
   settings.colors = colors;
   $('#btnContinue').onclick = () => { goFullscreen(); show('game'); };
   $('#btnInstall').onclick = installApp;
