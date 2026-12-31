@@ -755,9 +755,10 @@ function backSVG() {
   return `<svg viewBox="0 0 100 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <rect x="2.5" y="2.5" width="95" height="195" rx="13" fill="url(#gBack)" stroke="#5b4a36" stroke-width="3"/></svg>`;
 }
-function humanMustPick() {
-  return G && G.phase === 'play' && G.turn === 0 && !UI.busy && !humanCanPlay() && G.pozo.length > 0;
-}
+// Me toca robar. El montón no se abre solo: antes se ve la mesa tranquila, y se abre con el botón «Robar» (UI.drawing)
+function humanMustDraw() { return G && G.phase === 'play' && G.turn === 0 && !humanCanPlay() && G.pozo.length > 0; }
+function humanMustPick() { return humanMustDraw() && !UI.busy && UI.drawing; }
+function openPile() { UI.drawing = true; UI.pileAt = Date.now(); render(); }
 function pileHead(last, flash) {
   const e = ends();
   const need = e ? (e[0] === e[1] ? `un ${e[0]}` : `un ${e[0]} o un ${e[1]}`) : '';
@@ -768,6 +769,7 @@ function pileHead(last, flash) {
 function renderPile() {
   const pile = $('#pile');
   if (UI.reveal) return;                                   // se está enseñando la ficha que ha salido
+  if (!humanMustDraw()) UI.drawing = false;                // ya no hay que robar: la próxima vez, otra vez con el botón
   if (!humanMustPick()) { pile.hidden = true; pile.innerHTML = ''; UI.lastDrawn = null; return; }
   ensurePilePos();
   // El montón ocupa la mesa y la zona de la mano (mientras roba no puede jugar ninguna ficha)
@@ -790,7 +792,7 @@ function renderPile() {
    Si no sirve, va al aviso de arriba, que se ilumina. La ficha ya es del jugador desde el primer momento:
    lo demás es solo enseñarla, y se puede cortar cuando sea. */
 function onPileTap(e) {
-  const b = e.target.closest('.pt'); if (!b) return;
+  const b = e.target.closest('.pt'); if (!b || Date.now() - UI.pileAt < 450) return;   // el segundo toque de un doble toque en «Robar» no coge ficha
   if (!UI.reveal) { if (humanMustPick()) pickFromPile(b); return; }
   if (!UI.reveal.seen) return;                             // un doble toque sin querer no cuenta
   UI.reveal.finish();                                      // con prisa: se toca otra y se sigue
@@ -1213,7 +1215,7 @@ function renderStatus() {
     if (UI.selected) txt = '¿Dónde la pones? Toca un ➕';
     else if (G.mustPlay) txt = `Te toca: pon el ${tileName(G.mustPlay)}`;
     else if (humanCanPlay()) txt = 'Te toca: elige una ficha';
-    else if (G.pozo.length) txt = 'No tienes ficha que sirva: elige una del montón';
+    else if (G.pozo.length) txt = 'No tienes ficha que sirva: roba';
     else txt = 'No tienes ficha que sirva: pasa';
   } else {
     txt = `Juega ${G.players[G.turn].name}…`;
@@ -1240,7 +1242,7 @@ function renderActions() {
       : `<button class="btn" data-act="summary">Resumen</button><button class="btn primary" data-act="next">Siguiente mano ▶</button>`;
   } else if (myTurn && !humanCanPlay()) {
     a.innerHTML = G.pozo.length
-      ? ''
+      ? `<button class="btn primary" data-act="draw">Robar</button>`
       : `<button class="btn primary" data-act="pass">Paso</button>`;
   } else if (myTurn && UI.selected) {
     a.innerHTML = `<button class="btn" data-act="cancel">Cambiar</button>`;
@@ -1345,7 +1347,9 @@ function onActionTap(e) {
   const b = e.target.closest('[data-act]'); if (!b || !G) return;
   audio();
   const act = b.dataset.act;
-  if (act === 'pass') {
+  if (act === 'draw') {
+    openPile();
+  } else if (act === 'pass') {
     doPass(0);
   } else if (act === 'cancel') {
     UI.selected = null; render();
@@ -1553,7 +1557,7 @@ function init() {
   $('#logoTile').innerHTML = tileSVG(6, 5, true);
   showMyFace();
   settings.colors = colors;
-  $('#btnContinue').onclick = () => { goFullscreen(); show('game'); };
+  $('#btnContinue').onclick = () => { goFullscreen(); UI.drawing = false; show('game'); };
   $('#btnInstall').onclick = installApp;
   $('#btnNew').onclick = () => {
     if (G && G.phase !== 'gameEnd') confirmDialog('¿Empezar una partida nueva?<br><small>Se perderá la que tienes a medias.</small>', 'Sí, nueva partida', () => show('setup'));
