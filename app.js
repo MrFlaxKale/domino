@@ -12,18 +12,21 @@ const MODES = {
   parejas: { name: 'Por parejas',              desc: 'Tú y {p2} contra {p1} y {p3}.',                       icon: '🤝', players: 4, pozo: false, teams: true },
   todos:   { name: 'Cuatro jugadores',         desc: 'Todos contra todos, cada uno para sí.',                 icon: '🎲', players: 4, pozo: false, teams: false },
 };
-const PLAYERS2 = [{ name: 'Tú', color: '#2fae6b' }, { name: 'Ana', color: '#e2574c' }];
-const PLAYERS4 = [{ name: 'Tú', color: '#2fae6b' }, { name: 'Pepe', color: '#8e5bd6' },
-                  { name: 'Carmen', color: '#2f8fe6' }, { name: 'Luis', color: '#f08a24' }];
 /* Nombres de los rivales (se pueden cambiar en Ajustes) */
-const DEFAULT_NAMES = { r1: 'Ana', p1: 'Pepe', p2: 'Carmen', p3: 'Luis' };
+const DEFAULT_NAMES = { r1: 'Ana', p1: 'Pepe', p2: 'Carmen', p3: 'Luis', ab: 'Antonio' };
 const SEAT_KEYS = { 2: [null, 'r1'], 4: [null, 'p1', 'p2', 'p3'] };
+/* Quién es quién. El jugador elige su personaje en Ajustes (cara y brazo, ver ARMS). Si elige a un rival,
+   se cambian el sitio: el abuelo se sienta donde estaba ese rival, con su propio nombre (ab) */
+const RIVALS = { r1: 'ana', p1: 'pepe', p2: 'carmen', p3: 'luis' };
+const myWho = () => (ARMS[settings.who] ? settings.who : 'abuelo');
+const rivalWho = (k) => (RIVALS[k] === myWho() ? 'abuelo' : RIVALS[k]);
+const nameKey = (k) => (rivalWho(k) === 'abuelo' ? 'ab' : k);
 function cleanName(v, def) {
   const n = String(v || '').replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
   return n || def;
 }
 function myName() { return cleanName(settings.myName, ''); }
-function rivalName(k) { return cleanName((settings.names || {})[k], DEFAULT_NAMES[k]); }
+function rivalName(seat) { const k = nameKey(seat); return cleanName((settings.names || {})[k], DEFAULT_NAMES[k]); }
 function withNames(text) { return text.replace(/\{(r1|p1|p2|p3)\}/g, (_, k) => rivalName(k)); }
 /* Aplica los nombres actuales también a la partida en curso */
 function applyNames() {
@@ -36,7 +39,7 @@ function applyNames() {
 const THINK_MS = { normal: 1000, tranquila: 2500 };         // lo que piensan los rivales antes de jugar
 const PIP_COLORS = { 1: '#1565c0', 2: '#2e7d32', 3: '#c62828', 4: '#6a1b9a', 5: '#e65100', 6: '#00838f' };
 
-const DEFAULT_SETTINGS = { speed: 'normal', sound: true, colors: false, myName: '',
+const DEFAULT_SETTINGS = { speed: 'normal', sound: true, colors: false, myName: '', who: 'abuelo',
                            target: 100, difficulty: 'normal', mode: 'uno' };
 let settings = load('domino.settings', DEFAULT_SETTINGS);
 settings = Object.assign({}, DEFAULT_SETTINGS, settings);
@@ -183,10 +186,9 @@ function teamName(t) {
 
 function newGame(mode) {
   const m = MODES[mode];
-  const base = m.players === 2 ? PLAYERS2 : PLAYERS4;
   G = {
     mode, target: settings.target, difficulty: settings.difficulty,
-    players: base.map((p, i) => ({ name: SEAT_KEYS[m.players][i] ? rivalName(SEAT_KEYS[m.players][i]) : (myName() || p.name), color: p.color, human: i === 0, hand: [], team: m.teams ? i % 2 : i })),
+    players: SEAT_KEYS[m.players].map((k, i) => ({ name: k ? rivalName(k) : (myName() || 'Tú'), human: i === 0, hand: [], team: m.teams ? i % 2 : i })),
     scores: new Array(m.teams ? 2 : m.players).fill(0),
     round: 0, nextStarter: null,
   };
@@ -276,7 +278,7 @@ function place(pi, tile, side) {
 
 /* ================= EL BRAZO QUE PONE LA FICHA ================= */
 /* Visto desde arriba: un brazo coge la ficha, la levanta y la planta de golpe en la mesa.
-   Cada jugador tiene el suyo (arms/*.webp): nueve posturas de la mano, el antebrazo y el brazo.
+   Cada personaje tiene el suyo (arms/*.webp): nueve posturas de la mano, el antebrazo y el brazo.
    Aquí se mueven como un brazo de verdad: hombro, codo, muñeca y dedos.
    La jugada ya está decidida cuando empieza; si algo la interrumpe (menú, cambiar de app…),
    settleFly() la termina al instante para que la partida nunca se quede a medias. */
@@ -289,25 +291,32 @@ const HOLD_MS = 170, BACK_MS = 470;                         // mano apoyada tras
 /* grip: dónde queda el centro de la ficha respecto a la muñeca (cm), de mano plana a mano cerrada.
    long: manga larga (la mano sale de dentro). lift y swing: cuánto levanta la ficha y cuánta curva hace */
 const ARMS = {
-  abuelo: { lift: 1, swing: 1, grip: [[-0.88, 15.9], [-1.61, 15], [-2.11, 14.28], [-2.46, 13.86]] },
-  ana: { lift: 0.9, swing: 1.3, grip: [[-0.78, 15.67], [-1.43, 14.79], [-1.85, 14.1], [-2.11, 13.7]] },
-  pepe: { lift: 1.25, swing: 0.6, grip: [[-0.96, 15.9], [-1.77, 15], [-2.35, 14.28], [-2.77, 13.86]] },
-  carmen: { lift: 0.9, swing: 1.2, long: true, grip: [[-0.82, 15.67], [-1.49, 14.79], [-1.94, 14.1], [-2.24, 13.7]] },
-  luis: { lift: 1.1, swing: 0.9, long: true, left: true, grip: [[-0.87, 15.9], [-1.58, 15], [-2.08, 14.28], [-2.41, 13.86]] },
+  abuelo: { title: 'El abuelo', color: '#2fae6b', seat: 0, lift: 1, swing: 1, grip: [[-0.88, 15.9], [-1.61, 15], [-2.11, 14.28], [-2.46, 13.86]] },
+  ana: { title: 'Ana', color: '#e2574c', seat: 2, lift: 0.9, swing: 1.3, grip: [[-0.78, 15.67], [-1.43, 14.79], [-1.85, 14.1], [-2.11, 13.7]] },
+  pepe: { title: 'Pepe', color: '#8e5bd6', seat: 1, lift: 1.25, swing: 0.6, grip: [[-0.96, 15.9], [-1.77, 15], [-2.35, 14.28], [-2.77, 13.86]] },
+  carmen: { title: 'Carmen', color: '#2f8fe6', seat: 2, lift: 0.9, swing: 1.2, long: true, grip: [[-0.82, 15.67], [-1.49, 14.79], [-1.94, 14.1], [-2.24, 13.7]] },
+  abuela: { title: 'La abuela', color: '#c07ab0', seat: 0, lift: 0.85, swing: 1.2, long: true, grip: [[-0.78, 15.67], [-1.43, 14.79], [-1.85, 14.1], [-2.11, 13.7]] },
+  sombrero: { title: 'El del sombrero', color: '#5fa889', seat: 0, lift: 1.1, swing: 0.8, grip: [[-0.91, 15.9], [-1.67, 15], [-2.21, 14.28], [-2.58, 13.86]] },
+  gorra: { title: 'El de la gorra', color: '#e0b020', seat: 0, lift: 1.2, swing: 1.1, long: true, grip: [[-0.84, 15.9], [-1.54, 15], [-2, 14.28], [-2.31, 13.86]] },
+  flequillo: { title: 'La del flequillo', color: '#22a39a', seat: 0, lift: 0.95, swing: 1.4, long: true, grip: [[-0.77, 15.67], [-1.4, 14.79], [-1.82, 14.1], [-2.07, 13.7]] },
+  luis: { title: 'Luis', color: '#f08a24', seat: 3, lift: 1.1, swing: 0.9, long: true, left: true, grip: [[-0.87, 15.9], [-1.58, 15], [-2.08, 14.28], [-2.41, 13.86]] },
 };
 const ARM_CELLS = { hand: { x: -8, y: -4, w: 15, h: 24, ppc: 24 }, fore: { x: -7, y: -31, w: 14, h: 35, ppc: 20, sx: 1800, sy: 0 }, upper: { x: -8, y: -44, w: 16, h: 50, ppc: 14, sx: 2080, sy: 0 } };
 const FORE_CM = 25, UPPER_CM = 30;
 const ARM = { list: [], raf: 0, sheets: {} };
-const armOf = (pi) => (G.players.length === 2 ? ['abuelo', 'ana'] : ['abuelo', 'pepe', 'carmen', 'luis'])[pi];
+const armOf = (pi) => (pi ? rivalWho(SEAT_KEYS[G.players.length][pi]) : myWho());
+const seatOf = (pi) => (G.players.length === 2 && pi ? 2 : pi);              // 0 abajo, 1 derecha, 2 arriba, 3 izquierda
+/* La luz viene siempre del mismo lado, así que hay un dibujo por cada sitio donde se sienta: ana.webp, ana-0.webp */
+const sheetOf = (pi) => { const who = armOf(pi), seat = seatOf(pi); return ARMS[who].seat === seat ? who : `${who}-${seat}`; };
 /* La cara de cada jugador (faces/*.webp): la misma persona que su brazo, sobre un fondo de su color.
    Se guardan ya cargadas para que no parpadeen al redibujar la pantalla. Si una no carga, sale la inicial */
 const FACES = {};
 function loadFaces() { for (const n of Object.keys(ARMS)) if (!FACES[n]) { FACES[n] = new Image(); FACES[n].src = `faces/${n}.webp`; } }
-function faceHTML(who, color, name) {
-  return `<span class="face" style="background-color:${color}"><img src="faces/${who}.webp" alt="${name}" decoding="sync" onerror="this.replaceWith(this.alt.slice(0, 1))"></span>`;
+function faceHTML(who, name) {
+  return `<span class="face" style="background-color:${ARMS[who].color}"><img src="faces/${who}.webp" alt="${name}" decoding="sync" onerror="this.replaceWith(this.alt.slice(0, 1))"></span>`;
 }
 const THINKING = '<span class="thinking"><i></i><i></i><i></i></span>';
-const avatarHTML = (pi, turn) => `<span class="avatar">${faceHTML(armOf(pi), G.players[pi].color, G.players[pi].name)}${turn ? THINKING : ''}</span>`;
+const avatarHTML = (pi, turn) => `<span class="avatar">${faceHTML(armOf(pi), G.players[pi].name)}${turn ? THINKING : ''}</span>`;
 const mix = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = { out: (t) => 1 - Math.pow(1 - t, 3), inOut: (t) => t * t * (3 - 2 * t), in: (t) => t * t * t };
@@ -336,7 +345,12 @@ function loadArm(name) {
   s.img.onerror = () => { delete ARM.sheets[name]; };
   s.img.src = `arms/${name}.webp`;
 }
-function loadArms() { if (G) G.players.forEach((_, pi) => loadArm(armOf(pi))); }
+function loadArms() {
+  if (!G) return;
+  const need = G.players.map((_, pi) => sheetOf(pi));
+  Object.keys(ARM.sheets).forEach((n) => { if (!need.includes(n)) delete ARM.sheets[n]; });      // los que ya no juegan, fuera de la memoria
+  need.forEach(loadArm);
+}
 
 function canFly() {
   return $('#game').classList.contains('active') && document.visibilityState === 'visible' && !!Element.prototype.animate
@@ -502,8 +516,7 @@ function flyTile(pi, tile, from, after) {
   loadArms(); armStage(W, H);
   const vertical = r.height > r.width, tw = Math.min(r.width, r.height);     // ancho de la ficha en la mesa
   const to = { x: r.left - L.left + r.width / 2, y: r.top - L.top + r.height / 2 };
-  const seat = G.players.length === 2 ? (pi ? 2 : 0) : pi;                   // 0 abajo, 1 derecha, 2 arriba, 3 izquierda
-  const name = armOf(pi), arm = ARMS[name];
+  const seat = seatOf(pi), name = sheetOf(pi), arm = ARMS[armOf(pi)];
   // La ficha se dibuja como quedará en la mesa y empieza girada como estaba en la mano
   const first = Number(el.dataset.first);
   const rot0 = !from ? 0 : vertical ? (first === tile[0] ? 0 : 180) : (first === tile[0] ? 90 : -90);
@@ -898,7 +911,7 @@ function showRoundDialog(quiet) {
     }
   }
   const rows = r.hands.map((h, i) =>
-    `<div class="res-row">${faceHTML(armOf(i), G.players[i].color, h.name)}<span class="nm">${h.name}</span>${h.hand.map((t) => tileSVG(t[0], t[1], true)).join('') || '<span>—</span>'}<span class="pts">${h.pips} pts</span></div>`
+    `<div class="res-row">${faceHTML(armOf(i), h.name)}<span class="nm">${h.name}</span>${h.hand.map((t) => tileSVG(t[0], t[1], true)).join('') || '<span>—</span>'}<span class="pts">${h.pips} pts</span></div>`
   ).join('');
   const scores = G.scores.map((s, t) => `<div>${teamName(t)}<b>${s}</b></div>`).join('');
   const html = `
@@ -1446,6 +1459,8 @@ function buildSetup() {
   seg($('#segTarget'), [[50, '50'], [100, '100'], [150, '150'], [200, '200']], settings.target, (v) => { settings.target = v; saveSettings(); });
   seg($('#segLevel'), [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']], settings.difficulty, (v) => { settings.difficulty = v; saveSettings(); });
 }
+const PICK = ['abuelo', 'abuela', 'sombrero', 'ana', 'carmen', 'flequillo', 'pepe', 'luis', 'gorra'];
+function showMyFace() { $('#logoFace').innerHTML = faceHTML(myWho(), ''); }
 function buildSettings() {
   seg($('#segSpeed'), [['normal', 'Normal'], ['tranquila', 'Tranquila']], settings.speed, (v) => { settings.speed = v; saveSettings(); });
   seg($('#segSound'), [[true, 'Sí'], [false, 'No']], settings.sound, (v) => { settings.sound = v; saveSettings(); if (v) sndSlam(); });
@@ -1458,17 +1473,30 @@ function buildSettings() {
   me.onblur = () => { me.value = myName(); };
   me.onkeydown = (e) => { if (e.key === 'Enter') me.blur(); };
   const inputs = { r1: '#nmR1', p1: '#nmP1', p2: '#nmP2', p3: '#nmP3' };
+  const showNames = () => Object.entries(inputs).forEach(([k, sel]) => { $(sel).value = rivalName(k); $(sel).placeholder = DEFAULT_NAMES[nameKey(k)]; });
+  showNames();
   Object.entries(inputs).forEach(([k, sel]) => {
     const el = $(sel);
-    el.value = rivalName(k);
-    el.placeholder = DEFAULT_NAMES[k];
-    el.oninput = () => { settings.names = Object.assign({}, settings.names, { [k]: el.value }); saveSettings(); applyNames(); };
+    el.oninput = () => { settings.names = Object.assign({}, settings.names, { [nameKey(k)]: el.value }); saveSettings(); applyNames(); };
     el.onblur = () => { el.value = rivalName(k); };
     el.onkeydown = (e) => { if (e.key === 'Enter') el.blur(); };
   });
   $('#btnResetNames').onclick = () => {
-    settings.names = Object.assign({}, DEFAULT_NAMES); saveSettings(); applyNames();
-    Object.entries(inputs).forEach(([k, sel]) => { $(sel).value = rivalName(k); });
+    settings.names = Object.assign({}, DEFAULT_NAMES); saveSettings(); applyNames(); showNames();
+  };
+  // Tu personaje
+  const people = $('#people'), note = () => {
+    const seat = Object.keys(RIVALS).find((k) => RIVALS[k] === myWho());
+    $('#peopleNote').textContent = !seat ? 'Es tu cara y tu brazo en la mesa.'
+      : seat === 'r1' ? `En «Uno contra uno» jugarás contra el abuelo (${rivalName(seat)}).`
+      : `Si jugáis cuatro, el abuelo (${rivalName(seat)}) se sienta en el sitio de ${cleanName((settings.names || {})[seat], DEFAULT_NAMES[seat])}.`;
+  };
+  people.innerHTML = PICK.map((w) => `<button data-who="${w}" aria-label="${ARMS[w].title}" aria-pressed="${w === myWho()}">${faceHTML(w, ARMS[w].title)}</button>`).join('');
+  note();
+  people.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    settings.who = b.dataset.who; saveSettings(); applyNames(); showNames(); note(); showMyFace();
+    people.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
   };
 }
 function fillHelpNames() { $$('[data-name]').forEach((el) => { el.textContent = rivalName(el.dataset.name); }); }
@@ -1491,7 +1519,7 @@ function init() {
   const colors = settings.colors; settings.colors = false;
   loadFaces();
   $('#logoTile').innerHTML = tileSVG(6, 5, true);
-  $('#logoFace').innerHTML = faceHTML('abuelo', PLAYERS2[0].color, '');
+  showMyFace();
   settings.colors = colors;
   $('#btnContinue').onclick = () => { goFullscreen(); show('game'); };
   $('#btnInstall').onclick = installApp;

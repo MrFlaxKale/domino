@@ -10,7 +10,7 @@ uniform vec3 uSkin, uCloth, uCloth2, uNail;
 uniform float uFem, uAge, uWide, uPolish, uLongNail, uVein;
 #define uSleeve SLEEVE
                             // 0 nada, 1 puño camisa, 2 sudadera, 3 punto
-uniform float uSleeveY;                          // dónde empieza la manga (en su pieza)
+uniform float uSleeveY,uStripe;                          // dónde empieza la manga (en su pieza)
 uniform int uWatch, uRing, uBracelet;
 #define PI 3.14159265
 float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -148,7 +148,7 @@ void main(){
   float an=atan(p.x,p.z);alb=uCloth*(.93+.14*fbm(p*2.));
   if(uSleeve==1){float wv=sin(p.x*38.)*sin(p.y*38.);alb*=1.+.030*wv;float ty=uSleeveY-p.y;float st=min(abs(ty-.62),abs(ty-4.75));alb=mix(alb,uCloth2,(1.-smoothstep(.03,.07,st))*step(.35,fract(p.x*2.2))*.7);
    alb=mix(alb,uCloth*.86,.35*step(.5,fract((p.x+uFem)*1.4))*uFem);}
-  if(uSleeve==2){alb*=.95+.10*noise(p*24.);if(uSleeveY-p.y<3.8)alb*=.86+.16*sin(an*46.);}
+  if(uSleeve==2){alb*=.95+.10*noise(p*24.);if(uSleeveY-p.y<3.8)alb*=.86+.16*sin(an*46.);else alb=mix(alb,uCloth2,uStripe*smoothstep(.02,-.02,abs(fract(p.y/3.4)-.5)-.17));}
   if(uSleeve==3){alb*=.90+.16*sin(p.x*17.)*sin(p.y*12.+3.1415*step(0.,sin(p.x*17.)));}
   g=.75;sp=vec3(.02);wrap=vec3(.16);
  }else if(mt<2.5){alb=vec3(.10,.065,.02);sp=vec3(1.0,.74,.33);g=.24;}

@@ -1,12 +1,18 @@
 const D=Math.PI/180, lerp=(a,b,t)=>a+(b-a)*t;
 const hex=h=>{const n=parseInt(h.slice(1),16);return [n>>16,(n>>8)&255,n&255].map(c=>Math.pow(c/255,2.2));};
-// Personajes. seat: hacia dónde apunta la mano en pantalla (grados, 0 = arriba); mirror: zurdo
+// Personajes. seat: hacia dónde apunta la mano en pantalla (grados, 0 = arriba); mirror: zurdo.
+// La luz viene siempre de arriba a la izquierda, así que hace falta un dibujo por cada sitio donde se siente (SITIOS)
+const SITIOS={abuelo:[0,1,2,3],ana:[2,0],pepe:[1,0],carmen:[2,0],luis:[3,0],abuela:[0],sombrero:[0],gorra:[0],flequillo:[0]};   // 0 abajo, 1 derecha, 2 arriba, 3 izquierda
 const CH={
  abuelo:{seat:0,skin:'#e2ad8b',fem:0,age:1,wide:1.0,vein:1,watch:1,ring:1,bracelet:0,polish:0,nail:'#ffffff',long:0,hair:{n:900,col:'#8d857b',a:.55},sleeve:1,sy:-7,piece:2,cloth:'#e9e6dc',cloth2:'#8fa7c4',tint:'#7fa0c8'},
  ana:{seat:180,skin:'#e8b393',fem:1,age:0,wide:1.0,vein:.12,watch:0,ring:1,bracelet:1,polish:1,nail:'#c81a2a',long:.55,hair:null,sleeve:1,sy:-12,piece:2,cloth:'#c8392f',cloth2:'#f0c0b4'},
  pepe:{seat:-90,skin:'#c98d63',fem:0,age:.45,wide:1.13,vein:.7,watch:0,ring:0,bracelet:0,polish:0,nail:'#ffffff',long:0,hair:{n:2300,col:'#1d120b',a:.66},sleeve:1,sy:-11,piece:2,cloth:'#6d44b0',cloth2:'#cdbbea'},
  carmen:{seat:180,skin:'#a96d47',fem:1,age:.25,wide:1.06,vein:.2,watch:0,ring:2,bracelet:0,polish:.85,nail:'#e9a9a0',long:.3,hair:null,sleeve:3,sy:-.6,piece:1,cloth:'#2f74c4',cloth2:'#ffffff'},
  luis:{seat:90,mirror:1,skin:'#6f4429',fem:0,age:0,wide:.98,vein:.35,watch:0,ring:0,bracelet:0,polish:0,nail:'#ffffff',long:0,hair:null,sleeve:2,sy:-1.2,piece:1,cloth:'#e07a1c',cloth2:'#ffffff'},
+ abuela:{seat:0,skin:'#ecc0a2',fem:1,age:1,wide:1.0,vein:.75,watch:0,ring:2,bracelet:0,polish:.7,nail:'#d98aa0',long:.15,hair:null,sleeve:3,sy:-.6,piece:1,cloth:'#c07ab0',cloth2:'#f7e6f0'},
+ sombrero:{seat:0,skin:'#b97a50',fem:0,age:1,wide:1.05,vein:1,watch:0,ring:1,bracelet:0,polish:0,nail:'#ffffff',long:0,hair:{n:1000,col:'#9c948a',a:.5},sleeve:1,sy:-9,piece:2,cloth:'#5fa889',cloth2:'#f4f7f0'},
+ gorra:{seat:0,skin:'#f0c4a4',fem:0,age:0,wide:.94,vein:.25,watch:0,ring:0,bracelet:0,polish:0,nail:'#ffffff',long:0,hair:null,sleeve:2,sy:-1.2,piece:1,cloth:'#efbf2e',cloth2:'#ffffff'},
+ flequillo:{seat:0,skin:'#f0caa6',fem:1,age:0,wide:.98,vein:.1,watch:0,ring:1,bracelet:0,polish:1,nail:'#1f9a90',long:.4,hair:null,sleeve:2,sy:-1.2,piece:1,stripe:1,cloth:'#22a39a',cloth2:'#e8fbf8'},
 };
 // Posturas: [separación, flexión nudillo, media, punta] por dedo (índice..meñique) y pulgar [ángulo1, ángulo2, bajada]
 const POSE={
@@ -41,7 +47,7 @@ function render(name,part,pose,box,ppc,ss=2){const c=CH[name];const slv=(part===
  // luz fija en la pantalla (arriba a la izquierda), pasada al giro de cada asiento
  const a=c.seat*D,lx=-.50,ly=.58,lz=.80;let x=lx*Math.cos(a)-ly*Math.sin(a),y=lx*Math.sin(a)+ly*Math.cos(a);if(c.mirror)x=-x;const n=Math.hypot(x,y,lz);gl.uniform3f(u('uL'),x/n,y/n,lz/n);
  gl.uniform3fv(u('uSkin'),hex(c.skin));gl.uniform3fv(u('uCloth'),hex(c.cloth));gl.uniform3fv(u('uCloth2'),hex(c.cloth2));gl.uniform3fv(u('uNail'),hex(c.nail));
- for(const [k,v] of [['uFem',c.fem],['uAge',c.age],['uWide',c.wide],['uPolish',c.polish],['uLongNail',c.long],['uVein',c.vein],['uSleeveY',c.sy]])gl.uniform1f(u(k),v);
+ for(const [k,v] of [['uFem',c.fem],['uAge',c.age],['uWide',c.wide],['uPolish',c.polish],['uLongNail',c.long],['uVein',c.vein],['uSleeveY',c.sy],['uStripe',c.stripe||0]])gl.uniform1f(u(k),v);
 if(c.piece===1&&part===2)gl.uniform1f(u('uSleeveY'),12);
  gl.uniform1i(u('uWatch'),c.watch);gl.uniform1i(u('uRing'),c.ring);gl.uniform1i(u('uBracelet'),c.bracelet);
  gl.enable(gl.SCISSOR_TEST);const T=160,px=new Uint8Array(4);for(let y0=0;y0<cv.height;y0+=T)for(let x0=0;x0<cv.width;x0+=T){gl.scissor(x0,y0,T,T);gl.drawArrays(gl.TRIANGLES,0,3);gl.readPixels(x0,y0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);}
