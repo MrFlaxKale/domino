@@ -116,9 +116,9 @@ function audio() {
     return AC;
   } catch (e) { return null; }
 }
-/* Golpe seco de la ficha contra la mesa: chasquido + cuerpo de madera + grave + rebote */
-function buildSlam(c, t, dest, strong) {
-  const out = c.createGain(); out.gain.value = strong ? 1 : 0.85;
+/* Ruidos y tonos cortos con los que se hacen los golpes */
+function thump(c, t, dest, vol) {
+  const out = c.createGain(); out.gain.value = vol;
   const comp = c.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 6; comp.attack.value = 0.001; comp.release.value = 0.12;
   const post = c.createGain(); post.gain.value = 2.3;
   out.connect(comp); comp.connect(post); post.connect(dest);
@@ -136,6 +136,11 @@ function buildSlam(c, t, dest, strong) {
     g.gain.setValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(0.001, t + at + len);
     o.connect(g); g.connect(out); o.start(t + at); o.stop(t + at + len + 0.02);
   };
+  return { noise, tone };
+}
+/* Golpe seco de la ficha contra la mesa: chasquido + cuerpo de madera + grave + rebote */
+function buildSlam(c, t, dest, strong) {
+  const { noise, tone } = thump(c, t, dest, strong ? 1 : 0.85);
   noise(0, 0.045, 2700, 1.1, 1.9, 4);        // chasquido
   noise(0, 0.11, 620, 1.3, 1.5, 3);          // madera
   tone(0, 185, 62, 0.2, 0.75);               // grave de la mesa
@@ -143,6 +148,14 @@ function buildSlam(c, t, dest, strong) {
   noise(0.075, 0.03, 3100, 1.5, 0.45, 4);    // pequeño rebote
 }
 function sndSlam(strong) { const c = audio(); if (c) buildSlam(c, c.currentTime, c.destination, strong); }
+/* Nudillos en la mesa: más hueco, corto y suave que la ficha */
+function buildKnock(c, t, dest, vol) {
+  const { noise, tone } = thump(c, t, dest, vol);
+  noise(0, 0.022, 1500, 1.2, 0.8, 4);        // piel y hueso
+  noise(0, 0.06, 430, 1.6, 1.1, 3);          // madera
+  tone(0, 250, 150, 0.09, 0.6);              // hueco de la mesa
+}
+function sndKnock(vol) { const c = audio(); if (c) buildKnock(c, c.currentTime, c.destination, vol); }
 function sndNotes(freqs, step = 0.13, dur = 0.35, vol = 0.18, type = 'sine') {
   const c = audio(); if (!c) return;
   freqs.forEach((fq, i) => {
@@ -307,7 +320,7 @@ const HOLD_MS = 170, BACK_MS = 470;                         // mano apoyada tras
 /* grip: dónde queda el centro de la ficha respecto a la muñeca (cm), de mano plana a mano cerrada.
    long: manga larga (la mano sale de dentro). lift y swing: cuánto levanta la ficha y cuánta curva hace */
 const ARMS = {
-  abuelo: { title: 'El abuelo', color: '#2fae6b', seat: 0, lift: 1, swing: 1, grip: [[-0.88, 15.9], [-1.61, 15], [-2.11, 14.28], [-2.46, 13.86]] },
+  abuelo: { title: 'El abuelo', color: '#2fae6b', seat: 0, lift: 1, swing: 1, grip: [[-0.88, 15.9], [-1.61, 15], [-2.11, 14.28], [-2.46, 13.86]], knock: [-0.66, 9.58] },
   ana: { title: 'Ana', color: '#e2574c', seat: 2, lift: 0.9, swing: 1.3, grip: [[-0.78, 15.67], [-1.43, 14.79], [-1.85, 14.1], [-2.11, 13.7]] },
   pepe: { title: 'Pepe', color: '#8e5bd6', seat: 1, lift: 1.25, swing: 0.6, grip: [[-0.96, 15.9], [-1.77, 15], [-2.35, 14.28], [-2.77, 13.86]] },
   carmen: { title: 'Carmen', color: '#2f8fe6', seat: 2, lift: 0.9, swing: 1.2, long: true, grip: [[-0.82, 15.67], [-1.49, 14.79], [-1.94, 14.1], [-2.24, 13.7]] },
@@ -354,7 +367,7 @@ function loadArm(name) {
       x.drawImage(s.img, c.sx, c.sy, c.w * c.ppc, c.h * c.ppc, pad * k - 1000, pad * k, c.w * k, c.h * k);
       s.shadows[part + (frame || 0)] = cv;
     };
-    for (let i = 0; i < 9; i++) make('hand', i);
+    for (let i = 0; i <= KNOCK.frame; i++) make('hand', i);
     make('fore', 0); make('upper', 0);
     s.ready = true;
   };
@@ -373,8 +386,19 @@ function canFly() {
     && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+/* Paso: el puño toca dos veces la mesa, como en una partida de verdad. Es más corto que poner una ficha, porque se pasa mucho.
+   Primer toque, segundo toque, lo que se queda apoyado y lo que tarda en irse (ms); frame: el dibujo del puño */
+const KNOCK = { one: 330, two: 520, hold: 90, back: 380, frame: 9 };
+function knockPath(f, t) {
+  const { rest, to } = f, { one, two, hold, back, frame } = KNOCK, lift = one * 0.7;
+  const k = ease.inOut(clamp((t - two - hold) / back, 0, 1)), q = t < lift ? ease.out(t / lift) : 1 - k;
+  const fall = clamp((t - lift) / (one - lift), 0, 1), b = clamp((t - one) / (two - one), 0, 1);
+  const up = t < one ? 0.8 * ease.inOut(clamp(t / lift, 0, 1)) * (1 - fall * fall) : 2.1 * b * (1 - b);       // baja, bota y vuelve a bajar
+  return { p: { x: mix(rest.x, to.x, q), y: mix(rest.y, to.y, q) }, z: 0.45 * Math.sin(Math.min(1, k * 1.6) * Math.PI / 2), up, wind: 0.4 * Math.sin(Math.PI * k), frame, open: 0, carry: 1 };
+}
 /* Dónde está todo en el instante t (ms). Solo depende de t: nunca puede dar saltos */
 function armPath(f, t) {
+  if (f.knock) return knockPath(f, t);
   const { hit, u, side, start, to, rest, reach, style } = f;
   const [a, b, c, e, d] = STEPS[reach ? 'mine' : 'other'].map((k) => k * hit);
   const seg = (x, y) => clamp((t - x) / (y - x), 0, 1);
@@ -403,7 +427,7 @@ function armPath(f, t) {
 function armPose(f, t) {
   const { u, n, side, edge, off, arm } = f, q = armPath(f, t);
   const dot = (v, w) => v.x * w.x + v.y * w.y, ang = (v) => Math.atan2(v.x, -v.y), turn = side.x * -n.y + side.y * n.x;   // +1: el lado de la mano queda a la derecha
-  const g = clamp(q.open - 5, 0, 3), g0 = arm.grip[Math.floor(g)], g1 = arm.grip[Math.ceil(g)], grip = [0, 1].map((i) => mix(g0[i], g1[i], g % 1)), kh = 1 + 0.13 * q.z, my = 1 - 0.13 * q.wind;
+  const g = clamp(q.open - 5, 0, 3), g0 = arm.grip[Math.floor(g)], g1 = arm.grip[Math.ceil(g)], grip = f.knock ? arm.knock : [0, 1].map((i) => mix(g0[i], g1[i], g % 1)), kh = 1 + 0.13 * q.z, my = 1 - 0.13 * q.wind;
   // La muñeca se queda un poco atrás cuando la mano se mueve de lado
   const before = armPath(f, Math.max(0, t - 45)).p, lag = clamp(dot({ x: q.p.x - before.x, y: q.p.y - before.y }, side) / u * 0.05, -0.2, 0.2);
   const seat = ang(n);
@@ -498,7 +522,7 @@ function armStage(W, H) {
 function armFrame() {
   const now = performance.now();
   [ARM.ctx, ARM.ctxS].forEach((c) => { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, c.canvas.width, c.canvas.height); });
-  ARM.list = ARM.list.filter((f) => now - f.t0 < f.hit + HOLD_MS + BACK_MS);
+  ARM.list = ARM.list.filter((f) => now - f.t0 < f.end);
   ARM.list.forEach((f) => drawArm(f, now - f.t0));
   ARM.raf = ARM.list.length ? requestAnimationFrame(armFrame) : 0;
 }
@@ -543,6 +567,7 @@ function flyTile(pi, tile, from, after) {
     k0: from ? from.w / tw : 1, hit: FLY_MS * (from ? 1 : 0.85),
     tileSh: box('fly-shadow', ''), tile: box('fly-tile', el.querySelector('svg').outerHTML), t0: performance.now(),
   });
+  f.end = f.hit + HOLD_MS + BACK_MS;
   f.tile.style.borderRadius = tw * 0.14 + 'px';
   f.grab = from ? f.hit * STEPS.mine[1] : 0;
   f.tile.style.visibility = f.tileSh.style.visibility = 'hidden';
@@ -572,6 +597,34 @@ function flyTile(pi, tile, from, after) {
   ARM.list.push(f);
   if (!ARM.raf) armFrame();
 }
+/* El jugador pi toca la mesa con el puño y luego sigue la partida: after() */
+function knock(pi, after) {
+  const arm = ARMS[armOf(pi)], name = sheetOf(pi), sh = ARM.sheets[name], seat = seatOf(pi);
+  if (!canFly() || !arm.knock || !sh || !sh.ready) { after(); return; }
+  const at = (q) => { const r = $(q).getBoundingClientRect(), L = $('#armLayer').getBoundingClientRect(); return { left: r.left - L.left, right: r.right - L.left, top: r.top - L.top, bottom: r.bottom - L.top, w: L.width, h: L.height }; };
+  const B = at('#boardWrap'), W = B.w, H = B.h, tile = $('#board .bt'), tw = tile ? Math.min(tile.offsetWidth, tile.offsetHeight) : 0;
+  // Toca en el borde de la mesa, delante de él, sin tapar su cara ni el aviso «Paso»
+  const { u, side } = armSetup(seat, arm, W, H, tw, { x: 0, y: 0 });
+  let to;
+  if (seat === 0) to = { x: W / 2 + side.x * W * 0.24, y: B.bottom - 2 * u };
+  else if (seat === 2) to = { x: W * 0.85, y: B.top + 2.5 * u };
+  else {
+    const c = at(seat === 1 ? '#sideR .sopp' : '#sideL .sopp');
+    to = { x: seat === 1 ? B.right - 2.5 * u : B.left + 2.5 * u, y: clamp(side.y < 0 ? c.top - 5 * u : c.bottom + 5 * u, B.top + 4 * u, B.bottom - 4 * u) };
+  }
+  clearTimeout(UI.timer);
+  armStage(W, H);
+  const f = UI.fly = { ...armSetup(seat, arm, W, H, tw, to), knock: true, pi, key: '', name, game: G, round: G.round, after, hit: KNOCK.two, end: KNOCK.two + KNOCK.hold + KNOCK.back, taken: true, landed: true, t0: performance.now() };
+  UI.busy = true; render();
+  const tap = (vol) => {
+    sndKnock(vol);
+    $('#boardWrap').animate([{ transform: 'none' }, { transform: 'translate(0,1.5px)' }, { transform: 'none' }], { duration: 90 });
+  };
+  f.t1 = setTimeout(() => { tap(0.8); f.t1 = setTimeout(() => tap(0.7), KNOCK.two - KNOCK.one); }, KNOCK.one);
+  f.t2 = setTimeout(() => { if (UI.fly === f) { UI.fly = null; if (G === f.game && G.round === f.round) after(); } }, KNOCK.two + 150);
+  ARM.list.push(f);
+  if (!ARM.raf) armFrame();
+}
 /* Termina ya la jugada en curso (sin animación) */
 function settleFly() {
   const f = UI.fly; if (!f) return;
@@ -586,10 +639,13 @@ function dropFly() {
 }
 
 function doPass(pi) {
+  showBubble(pi, 'Paso');
+  knock(pi, () => passed(pi));
+}
+function passed(pi) {
   const e = ends();
   if (e) e.forEach((v) => { if (!G.passedOn[pi].includes(v)) G.passedOn[pi].push(v); });
   G.passes++;
-  showBubble(pi, 'Paso');
   if (G.passes >= G.players.length) { endRound('tranque'); return; }
   nextTurn();
 }
@@ -1209,7 +1265,7 @@ function renderStatus() {
     } else if (G.phase === 'gameEnd') txt = 'Fin de la partida';
     else txt = r && r.tie ? 'Mano cerrada' : (r && r.winner === 0 ? '¡Ganaste la mano!' : 'Fin de la mano');
   } else if (UI.fly && G.turn === 0) {
-    txt = `Pones el ${tileName(UI.fly.tile)}`;
+    txt = UI.fly.knock ? 'Pasas' : `Pones el ${tileName(UI.fly.tile)}`;
   } else if (G.turn === 0) {
     mine = true;
     if (UI.selected) txt = '¿Dónde la pones? Toca un ➕';

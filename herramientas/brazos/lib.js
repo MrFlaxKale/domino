@@ -21,6 +21,7 @@ const POSE={
  golpe:{f:[[-8,21,17,3],[-1,20,18,3],[6,22,20,5],[14,24,22,6]],t:[-18,-3,12]},
  suelta:{f:[[-7,-4,10,6],[-1,-6,10,6],[5,-3,12,7],[13,0,15,9]],t:[-23,-12,4]},
  floja:{f:[[-3,24,38,22],[0,28,44,25],[3,33,48,27],[8,36,50,28]],t:[-8,8,12]},
+ puno:{puno:1,f:[[-3,78,97,58],[0,81,99,58],[2,81,99,58],[4,75,97,58]],t:[-8,30,40]},
 };
 function mix(a,b,t){return {f:a.f.map((r,i)=>r.map((v,j)=>lerp(v,b.f[i][j],t))),t:a.t.map((v,j)=>lerp(v,b.t[j],t))};}
 function rig(c,p){
@@ -47,7 +48,7 @@ function render(name,part,pose,box,ppc,ss=2){const c=CH[name];const slv=(part===
  // luz fija en la pantalla (arriba a la izquierda), pasada al giro de cada asiento
  const a=c.seat*D,lx=-.50,ly=.58,lz=.80;let x=lx*Math.cos(a)-ly*Math.sin(a),y=lx*Math.sin(a)+ly*Math.cos(a);if(c.mirror)x=-x;const n=Math.hypot(x,y,lz);gl.uniform3f(u('uL'),x/n,y/n,lz/n);
  gl.uniform3fv(u('uSkin'),hex(c.skin));gl.uniform3fv(u('uCloth'),hex(c.cloth));gl.uniform3fv(u('uCloth2'),hex(c.cloth2));gl.uniform3fv(u('uNail'),hex(c.nail));
- for(const [k,v] of [['uFem',c.fem],['uAge',c.age],['uWide',c.wide],['uPolish',c.polish],['uLongNail',c.long],['uVein',c.vein],['uSleeveY',c.sy],['uStripe',c.stripe||0]])gl.uniform1f(u(k),v);
+ for(const [k,v] of [['uFem',c.fem],['uAge',c.age],['uWide',c.wide],['uPolish',c.polish],['uLongNail',c.long],['uVein',c.vein],['uSleeveY',c.sy],['uStripe',c.stripe||0],['uPuno',pose.puno?1:0]])gl.uniform1f(u(k),v);
 if(c.piece===1&&part===2)gl.uniform1f(u('uSleeveY'),12);
  gl.uniform1i(u('uWatch'),c.watch);gl.uniform1i(u('uRing'),c.ring);gl.uniform1i(u('uBracelet'),c.bracelet);
  gl.enable(gl.SCISSOR_TEST);const T=160,px=new Uint8Array(4);for(let y0=0;y0<cv.height;y0+=T)for(let x0=0;x0<cv.width;x0+=T){gl.scissor(x0,y0,T,T);gl.drawArrays(gl.TRIANGLES,0,3);gl.readPixels(x0,y0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);}
@@ -65,12 +66,12 @@ function hair(x,c,part,box,ppc,r){let s=7+part*31;const rnd=()=>(s=(s*16807)%214
 const PASOS=()=>{const {floja:F,suelta:S,golpe:G,agarre:A}=POSE;return [F,mix(F,S,.33),mix(F,S,.66),S,mix(S,G,.5),G,mix(G,A,.36),mix(G,A,.7),A];};
 window.PASOS=PASOS;
 
-// Lámina de un personaje: 9 manos (5+4), antebrazo y brazo
+// Lámina de un personaje: 9 manos y el puño (5+5), antebrazo y brazo
 const mixY=(a,b,t)=>a+(b-a)*t;
 function lamina(n){const c=CH[n],P=PASOS(),k=document.createElement('canvas');k.width=2304;k.height=1152;const x=k.getContext('2d');
  // Ancho y centro del antebrazo en la muñeca (cm)
  const muneca=(()=>{const h=render(n,1,P[0],[-7,-31,7,4],20),d=h.getContext('2d').getImageData(0,4*20,h.width,1).data;let L=-1,R=-1;for(let i=0;i<h.width;i++)if(d[i*4+3]>127){if(L<0)L=i;R=i+1;}return {w:(R-L)/40,x:(L+R)/40-7};})();
- P.forEach((q,i)=>{const h=render(n,0,q,[-8,-4,7,20],24),cx=h.getContext('2d');
+ [...P,POSE.puno].forEach((q,i)=>{const h=render(n,0,q,[-8,-4,7,20],24),cx=h.getContext('2d');
   cx.globalCompositeOperation='destination-out';const X=v=>(v+8)*24,Y=v=>(20-v)*24;
   const hw=2.95*(c.fem?.79:1)*c.wide;
   // La base de la mano se estrecha, para que al doblar la muñeca no asome por los lados
@@ -94,4 +95,6 @@ function lamina(n){const c=CH[n],P=PASOS(),k=document.createElement('canvas');k.
  {const h=render(n,1,P[0],[-7,-31,7,4],20),cx=h.getContext('2d'),g=cx.createLinearGradient(0,(4+24.3)*20,0,(4+28.6)*20);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,1)');cx.globalCompositeOperation='destination-out';cx.fillStyle=g;cx.fillRect(0,28.3*20,h.width,h.height);x.drawImage(h,1800,0);}
  x.drawImage(render(n,2,P[0],[-8,-44,8,6],14),2080,0);return k;}
 function agarres(n){const c=CH[n],P=PASOS(),pt=(q,t)=>{const J=rig(c,q).J,m=(...a)=>[0,1].map(k=>a.reduce((s,i)=>s+J[i][k],0)/a.length);const A=m(3,7,11),G=m(7,11,15);A[1]+=1.1;G[1]-=.7;return [0,1].map(k=>+lerp(G[k],A[k],t).toFixed(2));};return P.map((q,i)=>i<=5?pt(P[5],0):pt(q,(i-5)/3));}
-Object.assign(window,{lamina,agarres});
+// Dónde toca la mesa el puño: en medio de los nudillos
+function toque(n){const J=rig(CH[n],POSE.puno).J;return [0,1].map(k=>+((J[5][k]+J[9][k]+J[13][k])/3).toFixed(2));}
+Object.assign(window,{lamina,agarres,toque});

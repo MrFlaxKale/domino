@@ -7,7 +7,7 @@ uniform vec3 J[20]; uniform float R[20]; uniform float uFlex[5];
 uniform int uZero;                               // 0 mano, 1 antebrazo, 2 brazo
 uniform vec3 uL;                                 // luz
 uniform vec3 uSkin, uCloth, uCloth2, uNail;
-uniform float uFem, uAge, uWide, uPolish, uLongNail, uVein;
+uniform float uFem, uAge, uWide, uPolish, uLongNail, uVein, uPuno; // uPuno: puño cerrado, las uñas de los dedos quedan debajo
 #define uSleeve SLEEVE
                             // 0 nada, 1 puño camisa, 2 sudadera, 3 punto
 uniform float uSleeveY,uStripe;                          // dónde empieza la manga (en su pieza)
@@ -76,7 +76,7 @@ float skinD(vec3 p){if(uPart==1&&uSleeve>=2)return 1e4;float d=skinBase(p);if(d>
    float ww=noise(p*2.6+float(i*7+j));float am=(j==1?.040:.026)*(1.+uAge*.7)*mix(1.,.55,uFem)*(1.-.55*uFlex[i]);
    d+=up*am*sin(u*13.+ww*3.2+length(p.xy-c.xy)*1.2)*exp(-u*u*5.5)*step(length(p-c),1.6);}
   // uñas
-  for(int i=0;i<5;i++){vec2 uv;float m=nailMask(p,i,uv);d-=.035*m;vec3 t,dd,n,s;nailFrame(i,t,dd,n,s);
+  for(int i=0;i<(uPuno>0.?1:5);i++){vec2 uv;float m=nailMask(p,i,uv);d-=.035*m;vec3 t,dd,n,s;nailFrame(i,t,dd,n,s);
    if(uLongNail>0.){vec3 q=p-(t+dd*(R[i*4+3]*.75+uLongNail*.35)+n*R[i*4+3]*.42);q=vec3(dot(q,s),dot(q,dd),dot(q,n)+.55*dot(q,s)*dot(q,s)+.10*dot(q,dd));
     d=min(d,ell(q,vec3(R[i*4+3]*.70,R[i*4+3]*.55+uLongNail*.55,.09)));}}
  }
@@ -138,7 +138,7 @@ void main(){
   if(uVein>0.&&uPart<2){float vd=vein(p.xy);alb=mix(alb,alb*vec3(.80,.92,.98),uVein*.38*exp(-vd*vd*9.)*smoothstep(-.2,.6,p.z));}
   if(uAge>0.){float s=smoothstep(.70,.86,noise(p*2.3+3.))*smoothstep(.35,.7,noise(p*.7+9.));alb=mix(alb,uSkin*vec3(.62,.48,.38),s*.42*uAge);}
   float fine=noise(p*vec3(16.,16.,16.));n=normalize(n+.05*(vec3(noise(p*15.+1.),noise(p*15.+5.),0.)-.5)*(1.-.5*uFem));g=.50;sp=vec3(.028);
-  if(uPart==0)for(int i=0;i<5;i++){vec2 uv;float k=nailMask(p,i,uv);bool lng=uLongNail>0.&&dot(p-J[i*4+3],normalize(J[i*4+3]-J[i*4+2]))>R[i*4+3]*.72&&length(p-J[i*4+3])<2.2;
+  if(uPart==0)for(int i=0;i<(uPuno>0.?1:5);i++){vec2 uv;float k=nailMask(p,i,uv);bool lng=uLongNail>0.&&dot(p-J[i*4+3],normalize(J[i*4+3]-J[i*4+2]))>R[i*4+3]*.72&&length(p-J[i*4+3])<2.2;
     if(lng){k=1.;vec3 t0,d0,n0,s0;nailFrame(i,t0,d0,n0,s0);n=normalize(mix(n,normalize(n0+vec3(0,0,.5)),.75));sh=mix(sh,1.,.6);a=mix(a,1.,.6);}
     if(k>0.){vec3 nat=mix(uSkin*vec3(1.12,.92,.90)+.05,vec3(.93,.86,.80),smoothstep(.72,.86,uv.y)*.75);nat=mix(nat,vec3(.95,.87,.84),(1.-smoothstep(.28,.36,length(uv-vec2(0,-1.02))))*.45);
      alb=mix(alb,mix(nat,uNail,uPolish),k);g=mix(g,mix(.28,.16,uPolish),k);sp=mix(sp,vec3(.05),k);}
