@@ -13,11 +13,14 @@ with sync_playwright() as p:
     g = b.new_page(); g.set_default_timeout(100000); g.set_content('<body></body>')
     g.add_script_tag(content=(AQUI / 'lib.js').read_text(encoding='utf-8') + '\nObject.assign(window,{CH,SITIOS,init});')
     g.evaluate('fs=>init(fs)', (AQUI / 'shader.glsl').read_text(encoding='utf-8'))
-    app = (JUEGO / 'app.js').read_text(encoding='utf-8')
+    grips = {}
     for f, n, a in g.evaluate(LISTA):
         if sys.argv[1:] and f not in sys.argv[1:]: continue
         r = g.evaluate(DIBUJA, [f, n, a]); d = base64.b64decode(r['img'].split(',')[1]); (JUEGO / 'arms' / (f + '.webp')).write_bytes(d)
-        app, c = re.subn(r'(  ' + n + r': \{[^\n]*grip: )\[(?:\[.*?\])?\]', lambda m: m.group(1) + json.dumps(r['grip']), app); assert c == 1, n
+        grips[n] = json.dumps(r['grip'])
         print(f, round(len(d) / 1024), 'KB', flush=True)
     b.close()
-(JUEGO / 'app.js').write_text(app, encoding='utf-8', newline='\n')
+antes = app = (JUEGO / 'app.js').read_text(encoding='utf-8')
+for n, v in grips.items():
+    app, c = re.subn(r'(  ' + n + r': \{[^\n]*grip: )\[(?:\[.*?\])?\]', lambda m: m.group(1) + v, app); assert c == 1, n
+if app != antes: (JUEGO / 'app.js').write_text(app, encoding='utf-8', newline='\n'); print('app.js: agarres al día')

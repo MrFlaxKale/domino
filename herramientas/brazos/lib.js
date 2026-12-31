@@ -2,7 +2,7 @@ const D=Math.PI/180, lerp=(a,b,t)=>a+(b-a)*t;
 const hex=h=>{const n=parseInt(h.slice(1),16);return [n>>16,(n>>8)&255,n&255].map(c=>Math.pow(c/255,2.2));};
 // Personajes. seat: hacia dónde apunta la mano en pantalla (grados, 0 = arriba); mirror: zurdo.
 // La luz viene siempre de arriba a la izquierda, así que hace falta un dibujo por cada sitio donde se siente (SITIOS)
-const SITIOS={abuelo:[0,1,2,3],ana:[2,0],pepe:[1,0],carmen:[2,0],luis:[3,0],abuela:[0],sombrero:[0],gorra:[0],flequillo:[0]};   // 0 abajo, 1 derecha, 2 arriba, 3 izquierda
+const SITIOS={abuelo:[0,1,2,3],ana:[2,0,1,3],pepe:[1,0,2,3],carmen:[2,0,1,3],luis:[3,0,1,2],abuela:[0,1,2,3],sombrero:[0,1,2,3],gorra:[0,1,2,3],flequillo:[0,1,2,3]};   // 0 abajo, 1 derecha, 2 arriba, 3 izquierda. El primero es el que no lleva número
 const CH={
  abuelo:{seat:0,skin:'#e2ad8b',fem:0,age:1,wide:1.0,vein:1,watch:1,ring:1,bracelet:0,polish:0,nail:'#ffffff',long:0,hair:{n:900,col:'#8d857b',a:.55},sleeve:1,sy:-7,piece:2,cloth:'#e9e6dc',cloth2:'#8fa7c4',tint:'#7fa0c8'},
  ana:{seat:180,skin:'#e8b393',fem:1,age:0,wide:1.0,vein:.12,watch:0,ring:1,bracelet:1,polish:1,nail:'#c81a2a',long:.55,hair:null,sleeve:1,sy:-12,piece:2,cloth:'#c8392f',cloth2:'#f0c0b4'},

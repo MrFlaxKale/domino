@@ -7,34 +7,49 @@ const $$ = (s) => Array.from(document.querySelectorAll(s));
 
 /* ================= CONFIGURACIÓN ================= */
 const MODES = {
-  uno:     { name: 'Uno contra uno',           desc: 'Tú contra {r1}. Si no tienes ficha, robas del montón.', icon: '👥', players: 2, pozo: true,  teams: false },
-  unoSin:  { name: 'Uno contra uno sin robar', desc: 'Tú contra {r1}. Si no tienes ficha, pasas.',            icon: '✋', players: 2, pozo: false, teams: false },
-  parejas: { name: 'Por parejas',              desc: 'Tú y {p2} contra {p1} y {p3}.',                       icon: '🤝', players: 4, pozo: false, teams: true },
+  uno:     { name: 'Uno contra uno',           desc: 'Tú contra un rival. Si no tienes ficha, robas del montón.', icon: '👥', players: 2, pozo: true,  teams: false },
+  unoSin:  { name: 'Uno contra uno sin robar', desc: 'Tú contra un rival. Si no tienes ficha, pasas.',            icon: '✋', players: 2, pozo: false, teams: false },
+  parejas: { name: 'Por parejas',              desc: 'Tú y tu pareja contra otros dos.',                     icon: '🤝', players: 4, pozo: false, teams: true },
   todos:   { name: 'Cuatro jugadores',         desc: 'Todos contra todos, cada uno para sí.',                 icon: '🎲', players: 4, pozo: false, teams: false },
 };
-/* Nombres de los rivales (se pueden cambiar en Ajustes) */
-const DEFAULT_NAMES = { r1: 'Ana', p1: 'Pepe', p2: 'Carmen', p3: 'Luis', ab: 'Antonio' };
-const SEAT_KEYS = { 2: [null, 'r1'], 4: [null, 'p1', 'p2', 'p3'] };
-/* Quién es quién. El jugador elige su personaje en Ajustes (cara y brazo, ver ARMS). Si elige a un rival,
-   se cambian el sitio: el abuelo se sienta donde estaba ese rival, con su propio nombre (ab) */
-const RIVALS = { r1: 'ana', p1: 'pepe', p2: 'carmen', p3: 'luis' };
-const myWho = () => (ARMS[settings.who] ? settings.who : 'abuelo');
-const rivalWho = (k) => (RIVALS[k] === myWho() ? 'abuelo' : RIVALS[k]);
-const nameKey = (k) => (rivalWho(k) === 'abuelo' ? 'ab' : k);
+/* Quién es quién. El jugador elige su personaje (cara y brazo, ver ARMS) y su nombre en «Nueva partida»;
+   los demás salen al azar. Nadie cambia de sitio ni de cara hasta la partida siguiente: cada jugador lleva el suyo en who.
+   A los demás se les puede cambiar el nombre en Ajustes */
+const DEFAULT_NAMES = { abuelo: 'Antonio', abuela: 'Rosa', sombrero: 'Ramón', ana: 'Ana', carmen: 'Carmen', flequillo: 'Lucía', pepe: 'Pepe', luis: 'Luis', gorra: 'Dani' };
+const PEOPLE = Object.keys(DEFAULT_NAMES);
+const myWho = () => (PEOPLE.includes(settings.who) ? settings.who : 'abuelo');
+function pickOthers(n) {
+  const last = n === 1 && settings.lastRival;                                // uno contra uno: nunca dos veces seguidas el mismo
+  const who = shuffle(PEOPLE.filter((w) => w !== myWho() && w !== last)).slice(0, n);
+  if (n === 1) { settings.lastRival = who[0]; saveSettings(); }
+  return who;
+}
 function cleanName(v, def) {
   const n = String(v || '').replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
   return n || def;
 }
 function myName() { return cleanName(settings.myName, ''); }
-function rivalName(seat) { const k = nameKey(seat); return cleanName((settings.names || {})[k], DEFAULT_NAMES[k]); }
-function withNames(text) { return text.replace(/\{(r1|p1|p2|p3)\}/g, (_, k) => rivalName(k)); }
-/* Aplica los nombres actuales también a la partida en curso */
+function nameOf(who) { return cleanName((settings.names || {})[who], DEFAULT_NAMES[who]); }
+/* Si se cambia un nombre en Ajustes, también en la partida en curso */
 function applyNames() {
   if (!G) return;
-  const keys = SEAT_KEYS[G.players.length];
-  G.players.forEach((p, i) => { p.name = keys[i] ? rivalName(keys[i]) : (myName() || 'Tú'); });
-  if (G.result && G.result.hands) G.result.hands.forEach((h, i) => { h.name = keys[i] ? rivalName(keys[i]) : (myName() || 'Tú'); });
+  G.players.forEach((p, i) => { if (i) p.name = nameOf(p.who); });
+  if (G.result && G.result.hands) G.result.hands.forEach((h, i) => { h.name = G.players[i].name; });
   saveGame();
+}
+/* Lo guardado por versiones anteriores: los rivales eran siempre los mismos, y los nombres iban por sitio */
+function updateOldData() {
+  const old = { r1: 'ana', p1: 'pepe', p2: 'carmen', p3: 'luis', ab: 'abuelo' }, names = settings.names;
+  if (names && Object.keys(old).some((k) => k in names)) {
+    settings.names = {};
+    Object.entries(old).forEach(([k, who]) => { if (names[k]) settings.names[who] = names[k]; });
+    saveSettings();
+  }
+  if (G && G.players.some((p) => !PEOPLE.includes(p.who))) {
+    const seats = G.players.length === 2 ? ['', 'ana'] : ['', 'pepe', 'carmen', 'luis'];
+    G.players.forEach((p, i) => { p.who = !i ? myWho() : seats[i] === myWho() ? 'abuelo' : seats[i]; });
+    saveGame();
+  }
 }
 const THINK_MS = { normal: 1000, tranquila: 2500 };         // lo que piensan los rivales antes de jugar
 const PIP_COLORS = { 1: '#1565c0', 2: '#2e7d32', 3: '#c62828', 4: '#6a1b9a', 5: '#e65100', 6: '#00838f' };
@@ -188,10 +203,11 @@ function newGame(mode) {
   const m = MODES[mode];
   G = {
     mode, target: settings.target, difficulty: settings.difficulty,
-    players: SEAT_KEYS[m.players].map((k, i) => ({ name: k ? rivalName(k) : (myName() || 'Tú'), human: i === 0, hand: [], team: m.teams ? i % 2 : i })),
+    players: [myWho(), ...pickOthers(m.players - 1)].map((who, i) => ({ who, name: i ? nameOf(who) : (myName() || 'Tú'), human: i === 0, hand: [], team: m.teams ? i % 2 : i })),
     scores: new Array(m.teams ? 2 : m.players).fill(0),
     round: 0, nextStarter: null,
   };
+  loadArms();
   newRound();
 }
 
@@ -304,7 +320,7 @@ const ARMS = {
 const ARM_CELLS = { hand: { x: -8, y: -4, w: 15, h: 24, ppc: 24 }, fore: { x: -7, y: -31, w: 14, h: 35, ppc: 20, sx: 1800, sy: 0 }, upper: { x: -8, y: -44, w: 16, h: 50, ppc: 14, sx: 2080, sy: 0 } };
 const FORE_CM = 25, UPPER_CM = 30;
 const ARM = { list: [], raf: 0, sheets: {} };
-const armOf = (pi) => (pi ? rivalWho(SEAT_KEYS[G.players.length][pi]) : myWho());
+const armOf = (pi) => G.players[pi].who;
 const seatOf = (pi) => (G.players.length === 2 && pi ? 2 : pi);              // 0 abajo, 1 derecha, 2 arriba, 3 izquierda
 /* La luz viene siempre del mismo lado, así que hay un dibujo por cada sitio donde se sienta: ana.webp, ana-0.webp */
 const sheetOf = (pi) => { const who = armOf(pi), seat = seatOf(pi); return ARMS[who].seat === seat ? who : `${who}-${seat}`; };
@@ -1377,7 +1393,6 @@ function show(id) {
   const sc = $('#' + id + ' .scroll'); if (sc) sc.scrollTop = 0;
   if (id === 'setup') buildSetup();
   if (id === 'settings') buildSettings();
-  if (id === 'help') fillHelpNames();
   if (id === 'game') {
     requestWakeLock();
     if (G && G.phase === 'play') { render(); schedule(); }
@@ -1448,8 +1463,10 @@ function seg(el, options, current, onChange) {
   };
 }
 function buildSetup() {
+  showMe();
+  $('#btnMe').onclick = chooseMe;
   $('#modeList').innerHTML = Object.entries(MODES).map(([k, m]) =>
-    `<button class="mode${k === settings.mode ? ' sel' : ''}" data-mode="${k}"><span class="mi">${m.icon}</span><span><b>${m.name}</b><span>${withNames(m.desc)}</span></span></button>`
+    `<button class="mode${k === settings.mode ? ' sel' : ''}" data-mode="${k}"><span class="mi">${m.icon}</span><span><b>${m.name}</b><span>${m.desc}</span></span></button>`
   ).join('');
   $('#modeList').onclick = (e) => {
     const b = e.target.closest('.mode'); if (!b) return;
@@ -1459,7 +1476,6 @@ function buildSetup() {
   seg($('#segTarget'), [[50, '50'], [100, '100'], [150, '150'], [200, '200']], settings.target, (v) => { settings.target = v; saveSettings(); });
   seg($('#segLevel'), [['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil']], settings.difficulty, (v) => { settings.difficulty = v; saveSettings(); });
 }
-const PICK = ['abuelo', 'abuela', 'sombrero', 'ana', 'carmen', 'flequillo', 'pepe', 'luis', 'gorra'];
 function showMyFace() { $('#logoFace').innerHTML = faceHTML(myWho(), ''); }
 function buildSettings() {
   seg($('#segSpeed'), [['normal', 'Normal'], ['tranquila', 'Tranquila']], settings.speed, (v) => { settings.speed = v; saveSettings(); });
@@ -1467,39 +1483,36 @@ function buildSettings() {
   const preview = () => { $('#colorPreview').innerHTML = [[1, 2], [3, 4], [5, 6]].map(([a, b]) => tileSVG(a, b, true)).join(''); };
   seg($('#segColors'), [[false, 'Negros'], [true, 'De colores']], settings.colors, (v) => { settings.colors = v; saveSettings(); preview(); });
   preview();
-  const me = $('#nmMe');
-  me.value = myName();
-  me.oninput = () => { settings.myName = me.value; saveSettings(); applyNames(); };
-  me.onblur = () => { me.value = myName(); };
-  me.onkeydown = (e) => { if (e.key === 'Enter') me.blur(); };
-  const inputs = { r1: '#nmR1', p1: '#nmP1', p2: '#nmP2', p3: '#nmP3' };
-  const showNames = () => Object.entries(inputs).forEach(([k, sel]) => { $(sel).value = rivalName(k); $(sel).placeholder = DEFAULT_NAMES[nameKey(k)]; });
-  showNames();
-  Object.entries(inputs).forEach(([k, sel]) => {
-    const el = $(sel);
-    el.oninput = () => { settings.names = Object.assign({}, settings.names, { [nameKey(k)]: el.value }); saveSettings(); applyNames(); };
-    el.onblur = () => { el.value = rivalName(k); };
+  // Un nombre por personaje
+  $('#nameList').innerHTML = PEOPLE.map((w) => `<label>${faceHTML(w, '')}<input data-who="${w}" maxlength="12" autocomplete="off" enterkeyhint="done" aria-label="Nombre de ${ARMS[w].title}" placeholder="${DEFAULT_NAMES[w]}" value="${nameOf(w)}"></label>`).join('');
+  $$('#nameList input').forEach((el) => {
+    const w = el.dataset.who;
+    el.oninput = () => { settings.names = Object.assign({}, settings.names, { [w]: el.value }); saveSettings(); applyNames(); };
+    el.onblur = () => { el.value = nameOf(w); };
     el.onkeydown = (e) => { if (e.key === 'Enter') el.blur(); };
   });
   $('#btnResetNames').onclick = () => {
-    settings.names = Object.assign({}, DEFAULT_NAMES); saveSettings(); applyNames(); showNames();
-  };
-  // Tu personaje
-  const people = $('#people'), note = () => {
-    const seat = Object.keys(RIVALS).find((k) => RIVALS[k] === myWho());
-    $('#peopleNote').textContent = !seat ? 'Es tu cara y tu brazo en la mesa.'
-      : seat === 'r1' ? `En «Uno contra uno» jugarás contra el abuelo (${rivalName(seat)}).`
-      : `Si jugáis cuatro, el abuelo (${rivalName(seat)}) se sienta en el sitio de ${cleanName((settings.names || {})[seat], DEFAULT_NAMES[seat])}.`;
-  };
-  people.innerHTML = PICK.map((w) => `<button data-who="${w}" aria-label="${ARMS[w].title}" aria-pressed="${w === myWho()}">${faceHTML(w, ARMS[w].title)}</button>`).join('');
-  note();
-  people.onclick = (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    settings.who = b.dataset.who; saveSettings(); applyNames(); showNames(); note(); showMyFace();
-    people.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    settings.names = {}; saveSettings(); applyNames();
+    $$('#nameList input').forEach((el) => { el.value = nameOf(el.dataset.who); });
   };
 }
-function fillHelpNames() { $$('[data-name]').forEach((el) => { el.textContent = rivalName(el.dataset.name); }); }
+/* Quién eres: solo se elige antes de empezar una partida nueva */
+function showMe() { $('#btnMe').innerHTML = `${faceHTML(myWho(), '')}<span><b>${myName() || 'Tú'}</b><span>Toca para cambiar</span></span>`; }
+function chooseMe() {
+  openDialog(`<h2>¿Quién eres?</h2>
+    <div class="people">${PEOPLE.map((w) => `<button data-who="${w}" aria-label="${ARMS[w].title}" aria-pressed="${w === myWho()}">${faceHTML(w, '')}</button>`).join('')}</div>
+    <label class="my-name">Tu nombre <small>(si quieres)</small><input id="nmMe" maxlength="12" autocomplete="off" enterkeyhint="done" placeholder="Tú" value="${myName()}"></label>
+    <button class="btn big primary" data-act="ok">Listo</button>`, closeDialog);
+  const me = $('#nmMe');
+  me.oninput = () => { settings.myName = me.value; saveSettings(); showMe(); };
+  me.onblur = () => { me.value = myName(); };
+  me.onkeydown = (e) => { if (e.key === 'Enter') me.blur(); };
+  $('#dialog .people').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    settings.who = b.dataset.who; saveSettings(); showMe(); showMyFace();
+    $$('#dialog .people button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  };
+}
 
 /* ---------- pantalla siempre encendida mientras se juega ---------- */
 let wakeLock = null;
@@ -1514,6 +1527,7 @@ document.addEventListener('visibilitychange', () => {
 
 /* ================= ARRANQUE ================= */
 function init() {
+  updateOldData();
   injectDefs();
   // La ficha del inicio es el logo: siempre con los puntos negros, elija lo que elija en Ajustes
   const colors = settings.colors; settings.colors = false;

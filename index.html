@@ -34,14 +34,16 @@
     <h2>Nueva partida</h2>
   </header>
   <div class="scroll">
+    <h3>¿Quién eres?</h3>
+    <button class="me-card" id="btnMe"></button>
     <h3>¿Cómo quieres jugar?</h3>
     <div id="modeList" class="mode-list"></div>
     <h3>¿A cuántos puntos?</h3>
     <div class="seg" id="segTarget"></div>
     <h3>Nivel de los rivales</h3>
     <div class="seg" id="segLevel"></div>
-    <button class="btn big primary" id="btnStart">¡Empezar!</button>
   </div>
+  <div class="setup-foot"><button class="btn big primary" id="btnStart">¡Empezar!</button></div>
 </section>
 
 <!-- JUEGO -->
@@ -84,12 +86,12 @@
     <p><b>6.</b> La partida la gana quien llegue antes a los puntos elegidos (por ejemplo, 100).</p>
     <p><b>7.</b> Al acabar cada mano sale un resumen. Con <b>«Ver la mesa»</b> puedes mirar cómo quedó la mesa y las fichas que le quedaban a cada uno.</p>
     <h3>Modos de juego</h3>
-    <p><b>Uno contra uno:</b> tú contra <span data-name="r1">Ana</span>. Si no tienes ficha, robas del montón.</p>
+    <p><b>Uno contra uno:</b> tú contra un rival. Si no tienes ficha, robas del montón.</p>
     <p><b>Uno contra uno sin robar:</b> igual, pero si no tienes ficha, pasas.</p>
-    <p><b>Por parejas:</b> tú y <span data-name="p2">Carmen</span> (enfrente) contra <span data-name="p1">Pepe</span> (a tu derecha) y <span data-name="p3">Luis</span> (a tu izquierda). Los puntos son de la pareja.</p>
+    <p><b>Por parejas:</b> tú y tu pareja, que se sienta enfrente, contra los dos de los lados. Los puntos son de la pareja.</p>
     <p><b>Cuatro jugadores:</b> todos contra todos, sentados igual que por parejas.</p>
     <p class="muted">Se juega por turnos hacia la derecha: tú, el de tu derecha, el de enfrente y el de tu izquierda.</p>
-    <p class="muted">En Ajustes puedes elegir tu personaje y cambiar los nombres, también el tuyo.</p>
+    <p class="muted">En «Nueva partida» eliges tu personaje y tu nombre. Tus rivales y tu pareja salen al azar, y en Ajustes puedes cambiarles el nombre.</p>
     <p class="muted">La partida se guarda sola. Si cierras la app, al volver toca «Continuar partida».</p>
   </div>
 </section>
@@ -101,9 +103,6 @@
     <h2>Ajustes</h2>
   </header>
   <div class="scroll">
-    <h3>Tu personaje</h3>
-    <p class="set-note" id="peopleNote"></p>
-    <div class="people" id="people"></div>
     <h3>Velocidad de los rivales</h3>
     <p class="set-note">El tiempo que piensan antes de poner ficha.</p>
     <div class="seg" id="segSpeed"></div>
@@ -112,28 +111,9 @@
     <h3>Puntos de las fichas</h3>
     <div class="seg" id="segColors"></div>
     <div id="colorPreview" class="color-preview"></div>
-    <h3>Nombres</h3>
-    <div class="names-group">
-      <h4>Tu nombre</h4>
-      <div class="names">
-        <label><small>Opcional. Si lo dejas vacío, pone «Tú».</small><input id="nmMe" maxlength="12" autocomplete="off" enterkeyhint="done" placeholder="Tú"></label>
-      </div>
-    </div>
-    <div class="names-group">
-      <h4>Uno contra uno</h4>
-      <div class="names">
-        <label>Tu rival<input id="nmR1" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
-      </div>
-    </div>
-    <div class="names-group">
-      <h4>Por parejas</h4>
-      <div class="names">
-        <label>Enfrente: tu compañero de juego<input id="nmP2" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
-        <label>A tu derecha<input id="nmP1" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
-        <label>A tu izquierda<input id="nmP3" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
-      </div>
-      <p class="names-note">Estos tres nombres también se usan en «Cuatro jugadores».</p>
-    </div>
+    <h3>Nombres de los personajes</h3>
+    <p class="set-note">Tus rivales y tu pareja salen al azar en cada partida. Tu nombre y tu personaje los eliges en «Nueva partida».</p>
+    <div class="names-group"><div class="name-list" id="nameList"></div></div>
     <button class="btn ghost" id="btnResetNames">Volver a los nombres de siempre</button>
   </div>
 </section>

@@ -63,7 +63,8 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .seg button{flex:1 1 0;min-width:70px;min-height:60px;border-radius:14px;border:3px solid transparent;
   background:rgba(255,255,255,.12);font-size:21px;font-weight:700}
 .seg button.sel{border-color:var(--gold);background:rgba(255,213,74,.25)}
-#btnStart{margin-top:28px}
+/* «¡Empezar!» siempre a la vista, debajo de la lista */
+.setup-foot{flex:none;display:flex;flex-direction:column;padding:12px 18px calc(16px + env(safe-area-inset-bottom));background:rgba(0,0,0,.25);box-shadow:0 -4px 14px rgba(0,0,0,.2)}
 .color-preview{display:flex;gap:10px;justify-content:center;margin-top:16px}
 .color-preview svg{width:44px;height:88px}
 
@@ -174,7 +175,7 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .dialog .trophy{font-size:52px}
 .dialog .big-points{font-size:36px}
 .res-row{padding:5px 0}
-.dialog .btn[data-act="next"],.dialog .btn[data-act="again"]{position:sticky;bottom:0;z-index:1}
+.dialog .btn[data-act="next"],.dialog .btn[data-act="again"],.dialog .btn[data-act="ok"]{position:sticky;bottom:0;z-index:1}
 
 /* fichas de los rivales boca arriba al acabar la mano */
 .opp .open{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;max-width:150px;font-size:15px;font-weight:700}
@@ -201,13 +202,16 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
   .opp{min-width:0}
 }
 
-/* nombres de los rivales */
-.names{display:flex;flex-direction:column;gap:12px}
-.names label{display:flex;flex-direction:column;gap:6px;font-size:19px;color:var(--muted)}
-.names small{font-size:15px}
-.names input{font:inherit;font-size:24px;font-weight:700;padding:12px 14px;border-radius:14px;border:3px solid transparent;
-  background:#fbf7ea;color:#2a1c10;-webkit-user-select:text;user-select:text;outline:none}
-.names input:focus{border-color:var(--gold)}
+/* Nombres de los personajes, cada uno junto a su cara */
+.name-list{display:flex;flex-direction:column;gap:14px}
+.name-list label{display:flex;align-items:center;gap:14px}
+.name-list .face{width:52px;height:52px;font-size:22px}
+.name-list input,.my-name input{font:inherit;font-size:24px;font-weight:700;padding:11px 14px;border-radius:14px;border:3px solid transparent;
+  background:#fbf7ea;color:#2a1c10;-webkit-user-select:text;user-select:text;outline:none;width:100%;min-width:0}
+.name-list input:focus,.my-name input:focus{border-color:var(--gold)}
+.my-name{display:block;text-align:left;font-size:20px;font-weight:700}
+.my-name small{font-size:16px;font-weight:400}
+.my-name input{scroll-margin-bottom:110px;margin-top:6px;background:#fff;border-color:#d9cba6}
 #btnResetNames{margin-top:16px;font-size:20px}
 /* La ficha del rival se encoge si no cabe (en vez de montarse sobre el "Montón") */
 .opp.wide{flex:1 1 auto;min-width:0}
@@ -289,13 +293,19 @@ h1{font-size:56px;margin:4px 0 0;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0
 .bubble.anim{animation:bubblePop .25s ease-out}
 
 /* Elegir personaje */
-#peopleNote{min-height:2.6em;line-height:1.3;margin-bottom:0}
 .people{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px;justify-items:center;max-width:380px;margin:14px auto}
 .people button{position:relative;width:92px;height:92px;padding:0;border:none;background:none;border-radius:50%;cursor:pointer}
 .people .face{width:100%;height:100%;font-size:34px;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 3px 8px rgba(0,0,0,.35)}
 .people button[aria-pressed="true"] .face{box-shadow:0 0 0 3px #3a2415,0 0 0 9px var(--gold),0 3px 10px rgba(0,0,0,.4)}
 .people button[aria-pressed="true"]::after{content:"✓";position:absolute;right:-6px;bottom:-4px;width:32px;height:32px;border-radius:50%;background:var(--gold);color:#2a1c10;font-size:21px;font-weight:900;line-height:32px;text-align:center;box-shadow:0 0 0 3px #3a2415}
 @media (max-width:360px){.people button{width:80px;height:80px}}
+@media (max-height:640px){.dialog .people{gap:10px 8px;margin:8px auto}.dialog .people button{width:70px;height:70px}}
+@media (max-height:480px){.dialog .people{grid-template-columns:repeat(5,1fr)}.dialog .people button{width:58px;height:58px}}
+.me-card{display:flex;align-items:center;gap:18px;width:100%;padding:12px 16px;border:3px solid transparent;border-radius:18px;background:rgba(0,0,0,.22);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.me-card::after{content:"›";margin-left:auto;font-size:38px;line-height:1;color:var(--muted)}
+.me-card .face{width:72px;height:72px;font-size:30px;box-shadow:0 0 0 3px rgba(255,255,255,.88),0 3px 8px rgba(0,0,0,.35)}
+.me-card b{display:block;font-size:25px}
+.me-card span span{font-size:18px;color:var(--muted)}
 
 /* Nombres en bloques */
 .names-group{background:rgba(0,0,0,.16);border-radius:16px;padding:12px 14px 14px;margin-bottom:12px}
